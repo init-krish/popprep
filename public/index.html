@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Vibe Check v5 - Pro Edition</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+
+<!-- AI Models offloaded to Web Worker -->
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="persona-hr">
+
+<!-- Integrity Violation Overlay -->
+<div id="cheat-overlay">
+  <h1>🚨 INTEGRITY VIOLATION</h1>
+  <p>Tab switching / window focus loss detected.<br>This action has been logged and your score will be penalized.</p>
+  <div class="viol-count" id="viol-counter">Violation #1</div>
+</div>
+
+<!-- Paste Block Notice -->
+<div id="paste-block">⛔ Copy-Paste is disabled during the interview</div>
+
+<div class="bg-orbs"><div class="orb orb-1"></div><div class="orb orb-2"></div></div>
+<div id="loading"><div class="spinner"></div><p id="load-msg">Thinking…</p></div>
+<div id="toast"></div>
+
+<!-- ═══════ VIEW: SETUP ═══════ -->
+<div id="view-setup" class="view active">
+  <div class="setup-wrapper">
+    <div class="setup-hero">
+      <div class="hero-icon">⚡</div>
+      <h1>Nail the Interview.<br>Before it Happens.</h1>
+      <p>Train against hyper-realistic AI personas. Real-time face tracking, strict anti-cheat proctoring, and instant STAR method analysis.</p>
+      <div class="feature-pills">
+        <div class="f-pill"><span>👁️</span> 6-Point Face Tracking</div>
+        <div class="f-pill"><span>🎙️</span> Whisper Voice AI</div>
+        <div class="f-pill"><span>🔒</span> Exam-Grade Proctoring</div>
+        <div class="f-pill"><span>⚡</span> GPU Accelerated</div>
+      </div>
+    </div>
+
+    <div class="setup-form-container">
+      <div class="setup-card glass">
+        <h2>Set the Stage</h2>
+        <p class="desc">Define who you are and what role you're chasing.</p>
+        <form id="setup-form">
+          <div class="form-group">
+            <label>Full Name</label>
+            <input id="i-name" type="text" placeholder="e.g. Krishnan" autocomplete="off"/>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Domain *</label>
+              <select id="i-domain" onchange="updateFormDynamics()">
+                <option value="Tech">Tech / Engineering</option>
+                <option value="Business">Business / Management</option>
+                <option value="Law">Law / Legal</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Course / Degree *</label>
+              <select id="i-course"></select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Target Role *</label>
+              <input id="i-role" type="text" placeholder="e.g. SDE Intern" required autocomplete="off"/>
+            </div>
+            <div class="form-group">
+              <label>Interview Focus *</label>
+              <select id="i-type"></select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Company Style *</label>
+            <select id="i-company">
+              <option value="None">Standard</option>
+              <option value="Google/FAANG">Google / FAANG</option>
+              <option value="Startup">Startup</option>
+              <option value="Product Co">Product Co</option>
+              <option value="Consulting">Consulting</option>
+              <option value="Law Firm">Law Firm</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>
+              Your Resume / Background
+              <button type="button" class="resume-upload-btn" onclick="document.getElementById('i-resume-file').click()">+ Upload .TXT</button>
+            </label>
+            <input type="file" id="i-resume-file" accept=".txt" style="display:none;" onchange="handleResumeUpload(event)">
+            <textarea id="i-about" placeholder="Type background or upload your .txt resume for context..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;margin-top:.3rem;">Continue →</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════ VIEW: PERSONA ═══════ -->
+<div id="view-persona" class="view">
+  <div class="persona-wrap">
+    <h2 class="persona-title">Choose Your Interviewer</h2>
+    <p class="persona-sub">Real-world interviews aren't just about questions — they're about surviving the personality.</p>
+    <div class="persona-grid" id="persona-grid-container"></div>
+    <div class="persona-actions">
+      <button class="btn btn-ghost" onclick="showView('view-setup')">← Back</button>
+      <button id="btn-start" class="btn btn-primary" onclick="startInterview()" disabled>Start Interview →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════ VIEW: TRANSITION ═══════ -->
+<div id="view-transition" class="view">
+  <div class="trans-content">
+    <div class="trans-avatar" id="trans-avatar">🤖</div>
+    <h2 class="trans-title" id="trans-title">Connecting...</h2>
+    <div class="trans-bar-bg"><div class="trans-bar-fill"></div></div>
+    <div class="trans-sub">Initializing neural pathways</div>
+  </div>
+</div>
+
+<!-- ═══════ VIEW: INTERVIEW ═══════ -->
+<div id="view-interview" class="view">
+  <aside class="sidebar">
+    <div class="sb-logo">⚡ Vibe Check</div>
+    <div class="sc glass"> <div class="sc-lbl">Session Time</div> <div class="sc-val a" id="st-timer">0:00</div> </div>
+    <div class="sc glass">
+      <div class="sc-lbl">Progress</div> <div class="sc-val" id="st-prog">1 / 6</div>
+      <div class="pb-bg"><div class="pb-fill" id="pb-fill" style="width:16.6%"></div></div>
+    </div>
+    <div class="sc glass">
+      <div class="sc-lbl">Answer Pacing</div> <div class="sc-val" id="st-ans">–</div>
+      <div class="ab-bg"><div class="ab-fill" id="ab-fill"></div></div>
+    </div>
+    <div class="sc glass">
+      <div class="sc-lbl">STAR Method</div>
+      <div class="star-row">
+        <div class="sb-badge" id="sb-S">S</div> <div class="sb-badge" id="sb-T">T</div>
+        <div class="sb-badge" id="sb-A">A</div> <div class="sb-badge" id="sb-R">R</div>
+      </div>
+    </div>
+    <div class="sc glass">
+      <div class="sc-lbl">Filler Words</div>
+      <div class="fl-rows">
+        <div class="fl-row"><span class="fw">um</span><span class="fc" id="fw-um">0</span></div>
+        <div class="fl-row"><span class="fw">uh</span><span class="fc" id="fw-uh">0</span></div>
+        <div class="fl-row"><span class="fw">like</span><span class="fc" id="fw-like">0</span></div>
+        <div class="fl-row"><span class="fw">basically</span><span class="fc" id="fw-basically">0</span></div>
+        <div class="fl-row"><span class="fw">actually</span><span class="fc" id="fw-actually">0</span></div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="chat-wrapper">
+    <div class="chat-hdr">
+      <div class="ch-left">
+        <div class="ch-icon" id="ch-icon">👔</div>
+        <div>
+          <span class="ch-name" id="ch-name">Friendly HR</span>
+          <span class="ch-role" id="ch-role">–</span>
+        </div>
+      </div>
+      <div class="q-pill" id="q-pill">Q 1 of 6</div>
+    </div>
+    <div class="chat-scroll" id="msgs"></div>
+    <div class="input-area">
+      <div class="input-row">
+        <textarea id="ans-input" class="ans-input" rows="2" placeholder="Type your answer… or tap 🎤 to record"></textarea>
+        <button class="icon-btn" id="mic-btn" title="Record Voice">🎤</button>
+        <button class="btn btn-primary" id="send-btn" style="height:44px;flex-shrink:0;">Send</button>
+      </div>
+      <div class="input-hint">Ctrl+Enter to send · 🔒 Exam Protocol Active · Face tracking ON</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════ PROCTORING WIDGET ═══════ -->
+<div id="pw">
+  <div class="pw-hdr" id="pw-hdr">
+    <div class="pw-title"><div class="pw-led" id="pw-led"></div>🎥 Proctoring</div>
+    <button class="pw-coll" id="pw-coll">−</button>
+  </div>
+  <div class="pw-body" id="pw-body">
+    <div class="pw-vid-wrap">
+      <video id="pw-video" autoplay muted playsinline></video>
+      <canvas id="pw-canvas"></canvas>
+    </div>
+    <div class="pw-status" id="pw-status"><span>⏳</span><span id="pw-stxt">Loading…</span></div>
+    <div class="pw-alerts" id="pw-alerts"></div>
+  </div>
+</div>
+
+<!-- ═══════ VIEW: SUMMARY ═══════ -->
+<div id="view-summary" class="view">
+  <div class="sum-wrap">
+    <div class="sum-header">
+      <h2>Interview Complete 🎉</h2>
+      <p id="sum-meta">–</p>
+    </div>
+    <div class="score-hero">
+      <div class="score-ring-wrap">
+        <svg viewBox="0 0 150 150">
+          <circle cx="75" cy="75" r="65" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="10"/>
+          <circle id="score-ring" cx="75" cy="75" r="65" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="408.41" stroke-dashoffset="408.41" transform="rotate(-90 75 75)" style="transition:stroke-dashoffset 1.3s ease .3s"/>
+        </svg>
+        <div class="score-text">
+          <div class="score-num" id="sum-score">0</div>
+          <div class="score-lbl">Overall</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="proctor-verdict glass">
+      <h3>Integrity & Focus Verdict</h3>
+      <div class="pv-grid">
+        <div><div class="pv-val" id="v-focus">100%</div><div class="pv-lbl">Attention Level</div></div>
+        <div><div class="pv-val" id="v-cheat" style="color:var(--text);">Clean</div><div class="pv-lbl">Integrity Flags</div></div>
+        <div><div class="pv-val" id="v-penalty" style="color:#ff5757;">-0</div><div class="pv-lbl">Score Penalty</div></div>
+      </div>
+      <div class="pv-msg" id="v-msg">Your focus was excellent and no prohibited items were detected.</div>
+    </div>
+
+    <div class="subscores">
+      <div class="sub-card glass"><div class="sub-lbl">Communication</div><div class="sub-val" id="sub-comm">—</div></div>
+      <div class="sub-card glass"><div class="sub-lbl">Technical Depth</div><div class="sub-val" id="sub-depth">—</div></div>
+      <div class="sub-card glass"><div class="sub-lbl">Confidence</div><div class="sub-val" id="sub-conf">—</div></div>
+    </div>
+
+    <div class="nv-card glass">
+      <div class="nv-emoji" id="nv-emoji">😅</div>
+      <div class="nv-info"><strong>Nervousness Index</strong><small id="nv-desc">Based on filler word usage</small></div>
+      <div class="nv-val" id="nv-val">–</div>
+    </div>
+
+    <div class="feedback">
+      <div class="fb-card glass"><h3 class="str">✅ Strengths</h3><ul id="sum-str"></ul></div>
+      <div class="fb-card glass"><h3 class="imp">📈 To Improve</h3><ul id="sum-imp"></ul></div>
+    </div>
+
+    <div class="breakdown-title">Per-Question Breakdown</div>
+    <div class="qa-list" id="bd-list"></div>
+
+    <div class="sum-actions">
+      <button class="btn btn-primary" onclick="resetApp()">Practice Again →</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+</body>
+</html>

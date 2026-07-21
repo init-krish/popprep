@@ -1,0 +1,23 @@
+{
+  "Google/FAANG": [
+    "Can you explain the Event Loop in Node.js in extreme detail?",
+    "Design a highly scalable URL shortening service like bit.ly. What databases would you use and why?",
+    "Tell me about a time you had to deal with a severe production outage."
+  ],
+  "Startup": [
+    "We need to ship a new feature by Friday, but it's only 80% done and slightly buggy. Do we ship it or delay? Defend your choice.",
+    "Describe a time you had to take ownership of a project outside your core responsibilities."
+  ],
+  "Product Co": [
+    "If our user engagement drops by 15% overnight, how do you go about diagnosing the root cause?",
+    "How do you prioritize features when the engineering team and sales team disagree?"
+  ],
+  "Consulting": [
+    "Walk me through how you would present a highly technical solution to a non-technical stakeholder.",
+    "Tell me about a time you had to push back on a client's unreasonable request."
+  ],
+  "Law Firm": [
+    "Can you distinguish the standard of review for summary judgment versus a motion to dismiss?",
+    "Describe a situation where you had an ethical dilemma while researching a case. How did you resolve it?"
+  ]
+}
