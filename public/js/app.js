@@ -1,694 +1,651 @@
-/* ═══════════════════════════════════════════════
-   DOMAIN / DYNAMIC FORM LOGIC
-═══════════════════════════════════════════════ */
-const DYNAMICS = {
-  Tech: {
-    courses: ['B.Tech CS', 'B.Tech AI & ML', 'B.Tech ECE', 'B.Tech Robotics', 'M.Tech', 'BCA', 'MCA'],
-    types: ['Mixed', 'Technical', 'Behavioral', 'System Design'],
-    personas: [
-      { id: 'Friendly HR', cls: 'persona-hr', icon: '👔', tag: 'Culture & Soft Skills', desc: 'Wants you to succeed. Focuses on journey and teamwork.', quote: 'Just take a deep breath and tell me about your background! 🌟' },
-      { id: 'Apathetic Startup Founder', cls: 'persona-founder', icon: '🚀', tag: 'Impact & Speed', desc: 'Barely paying attention. Impress them fast or lose them forever.', quote: "Yeah hey. I've got VC meetings all day. Why should I care about your resume?" },
-      { id: 'Brutal Tech Lead', cls: 'persona-techlead', icon: '🧑‍💻', tag: 'Precision & Depth', desc: 'Will roast your logic and question every architecture choice you\'ve made.', quote: 'Why use an array there? Walk me through the time complexity.' }
-    ]
-  },
-  Business: {
-    courses: ['BBA', 'MBA', 'B.Com', 'M.Com'],
-    types: ['Mixed', 'Case Study', 'Behavioral', 'Market Sizing'],
-    personas: [
-      { id: 'Friendly HR', cls: 'persona-hr', icon: '👔', tag: 'Culture & Soft Skills', desc: 'Wants you to succeed. Focuses on journey and teamwork.', quote: 'Just take a deep breath and tell me about your background! 🌟' },
-      { id: 'Fortune 500 Exec', cls: 'persona-founder', icon: '📈', tag: 'Strategy & Scale', desc: 'Pragmatic and ROI-focused. Cares about scale and bottom-line impact.', quote: 'That sounds nice, but how does this drive revenue globally?' },
-      { id: 'Ruthless VC', cls: 'persona-techlead', icon: '💼', tag: 'Grill & Drill', desc: 'Aggressive and skeptical. Tears apart your business models and metrics.', quote: 'Your unit economics make absolutely no sense to me. Justify them.' }
-    ]
-  },
-  Law: {
-    courses: ['LLB', 'BBA LLB', 'BA LLB', 'LLM'],
-    types: ['Mixed', 'Case Law Analysis', 'Behavioral', 'Moot Court Prep'],
-    personas: [
-      { id: 'Friendly HR', cls: 'persona-hr', icon: '👔', tag: 'Culture & Soft Skills', desc: 'Wants you to succeed. Focuses on journey and teamwork.', quote: 'Just take a deep breath and tell me about your background! 🌟' },
-      { id: 'Senior Partner', cls: 'persona-founder', icon: '🏛️', tag: 'Detail & Billables', desc: 'Prestigious and demanding. Expects absolute perfection in legal reasoning.', quote: "Don't guess. Cite the exact precedent that supports your claim." },
-      { id: 'Strict Judge', cls: 'persona-techlead', icon: '⚖️', tag: 'Rules of Evidence', desc: 'Intimidating, no-nonsense. Cuts you off if you waffle.', quote: "Counsel, get to the point. We are wasting the court's time." }
-    ]
-  }
+// Screen flow, interview state and the buddy report.
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } }
 };
 
-function updateFormDynamics() {
-  const domain = $('i-domain').value;
-  const data = DYNAMICS[domain];
-  $('i-course').innerHTML = data.courses.map(c => `<option value="${c}">${c}</option>`).join('');
-  $('i-type').innerHTML = data.types.map(t => `<option value="${t}">${t}</option>`).join('');
-  $('persona-grid-container').innerHTML = data.personas.map(p => `
-    <div class="persona-card" data-persona="${p.id}" data-cls="${p.cls}" onclick="selectPersona(this)">
-      <span class="p-emoji">${p.icon}</span>
-      <div class="p-name">${p.id}</div>
-      <div class="p-tag">${p.tag}</div>
-      <div class="p-desc">${p.desc}</div>
-      <div class="p-quote">"${p.quote}"</div>
-    </div>
-  `).join('');
-  G.persona = null;
-  $('btn-start').disabled = true;
-}
-
-window.addEventListener('DOMContentLoaded', () => {
-  $('i-name').value = "Krishnan Madhuratnam";
-  updateFormDynamics();
-});
-
-function handleResumeUpload(e) {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = evt => { $('i-about').value = evt.target.result; toast('Resume loaded!', 2000); };
-  reader.readAsText(file);
-}
-
-/* ═══════════════════════════════════════════════
-   STATE
-═══════════════════════════════════════════════ */
-const G = {
-  name:'', role:'', type:'', company:'', domain:'', course:'',
-  persona:null, theme:'persona-hr',
-  sessionId:null, currentQ:0,
-  fillers:{um:0,uh:0,like:0,basically:0,actually:0},
-  sessionTick:null, sessionStart:null,
-  ansTick:null, ansStart:null, done:false,
-  recorder:null, chunks:[], recording:false, mimeType:'',
-  camStream:null, faceTick:null, objectTick:null,
-  modelsLoaded:false, pwCollapsed:false,
-  interviewActive: false,
-  procStats: { totalTicks:0, away:0, cheat:0, tabSwitches:0, lookLeft:0, lookRight:0 }
+const FIELDS = window.FIELDS;   // loaded from /api/fields.js, shared with the server
+const CAST = {
+  'Friendly HR': { name: 'Neha', voice: 'en-IN-NeerjaExpressiveNeural', gender: 'f', spice: 1, quote: 'Take a breath. Tell me your story.' },
+  'Apathetic Startup Founder': { name: 'Chris', voice: 'en-US-BrianMultilingualNeural', gender: 'm', spice: 2, quote: 'I have five minutes. Why you?' },
+  'Brutal Tech Lead': { name: 'Guy', voice: 'en-US-AndrewMultilingualNeural', gender: 'm', spice: 3, quote: 'Why an array? Walk me through it.' },
+  'Fortune 500 Exec': { name: 'Eric', voice: 'en-AU-WilliamMultilingualNeural', gender: 'm', spice: 2, quote: 'Nice. How does it drive revenue?' },
+  'Ruthless VC': { name: 'Sterling', voice: 'en-IN-PrabhatNeural', gender: 'm', spice: 3, quote: 'Your unit economics worry me.' },
+  'Senior Partner': { name: 'Ryan', voice: 'en-GB-RyanNeural', gender: 'm', spice: 2, quote: 'Do not guess. Cite the precedent.' },
+  'Strict Judge': { name: 'Sonia', voice: 'en-US-EmmaMultilingualNeural', gender: 'f', spice: 3, quote: 'Counsel, get to the point.' }
 };
-const circumference = 408.41;
+const MAX_Q = 6;
 
-// ── AI Models ──
-let faceDetector = null;
-let cocoModel    = null;
+const profile = { name: '', field: 'Tech', course: 'B.Tech CS', role: '', focus: 'Mixed', company: 'None', persona: '', about: '' };
+let S = null;            // the interview in progress
+let recorder = null;
+let setupStep = 0;
+let roomFace = null;
 
-const $   = id => document.getElementById(id);
-const esc = s  => { const d=document.createElement('div'); d.textContent=s; return d.innerHTML; };
-const fmt = s  => `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
-
-function showView(id) {
-  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-  $(id).classList.add('active');
+/* ── Small UI helpers ── */
+function toast(msg, ms = 3600) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), ms);
 }
-function loading(on, msg='Thinking…') { $('loading').classList.toggle('show',on); $('load-msg').textContent=msg; }
-function toast(msg, d=3800) { const t=$('toast'); t.textContent=msg; t.style.display='block'; clearTimeout(t._t); t._t=setTimeout(()=>t.style.display='none',d); }
-
+function loading(msg) { $('loader').className = 'loader show'; $('load-msg').textContent = msg; $('load-retry').hidden = true; }
+function loadingDone() { $('loader').className = 'loader'; }
+function loadingFailed(msg, retry) {
+  $('loader').className = 'loader show failed'; $('load-msg').textContent = msg;
+  $('load-retry').hidden = false; $('load-retry').onclick = retry;
+}
 async function api(url, body) {
-  const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
-  const d = await r.json();
-  if (!r.ok) throw new Error(d.error||'Server error');
-  return d;
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 45000);
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'Server error');
+    return d;
+  } catch (e) {
+    if (e.name === 'AbortError' || e instanceof TypeError) throw new Error('Connection trouble. Check your internet and try again.');
+    throw e;
+  } finally { clearTimeout(timer); }
 }
 
-/* ═══════════════════════════════════════════════
-   SETUP FORM
-═══════════════════════════════════════════════ */
+const TRAIL = { setup: 0, cast: 1, ready: 2, room: 2, report: 3 };
+function show(id, instant) {
+  const swap = () => {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+    document.querySelectorAll('#trail li').forEach((li, i) => { li.className = i === TRAIL[id] ? 'on' : i < TRAIL[id] ? 'done' : ''; });
+    $('trail').style.visibility = id === 'home' ? 'hidden' : 'visible';
+    document.body.classList.toggle('in-room', id === 'room');
+    scrollTo({ top: 0, behavior: 'instant' });
+  };
+  instant ? swap() : FX.tear(swap);
+}
+
+function chips(box, items, current, pick) {
+  box.replaceChildren(...items.map(item => {
+    const [value, label, icon] = Array.isArray(item) ? item : [item, item];
+    const b = el('button', 'chip'); b.type = 'button';
+    if (icon) b.append(el('span', '', icon));
+    b.append(label);
+    b.setAttribute('aria-pressed', value === current);
+    b.onclick = () => {
+      [...box.children].forEach(c => c.setAttribute('aria-pressed', c === b));
+      pick(value);
+    };
+    return b;
+  }));
+}
+
+let warnedBackup = false;
+function backupVoice() {
+  if (warnedBackup) return;
+  warnedBackup = true;
+  toast('The studio voice is busy, so your browser voice is filling in.', 5000);
+}
+
+/* ── Setup ── */
+function drawSetup() {
+  const f = FIELDS[profile.field];
+  chips($('c-field'), Object.entries(FIELDS).map(([k, v]) => [k, v.label, v.icon]), profile.field, v => {
+    if (v === profile.field) return;
+    // nothing chosen for the old field carries over
+    Object.assign(profile, { field: v, course: FIELDS[v].courses[0], focus: 'Mixed', company: 'None', persona: '', role: '' });
+    $('i-role').value = '';
+    drawSetup();
+  });
+  chips($('c-role'), f.roles, null, v => { $('i-role').value = v; });
+  chips($('c-course'), f.courses, profile.course, v => { profile.course = v; });
+  chips($('c-focus'), f.focus, profile.focus, v => { profile.focus = v; });
+  chips($('c-company'), f.companies.map(c => [c.id, c.label]), profile.company, v => { profile.company = v; });
+  $('i-role').placeholder = f.rolePlaceholder;
+}
+function setStep(n) {
+  setupStep = n;
+  document.querySelectorAll('.step').forEach(s => s.classList.toggle('active', Number(s.dataset.step) === n));
+  document.querySelectorAll('#dots i').forEach((d, i) => d.classList.toggle('on', i === n));
+  $('s-next').querySelector('span').textContent = n === 2 ? 'Pick interviewer' : 'Next';
+}
 $('setup-form').addEventListener('submit', e => {
   e.preventDefault();
-  G.name    = $('i-name').value.trim();
-  G.domain  = $('i-domain').value;
-  G.course  = $('i-course').value;
-  G.role    = $('i-role').value.trim();
-  G.type    = $('i-type').value;
-  G.company = $('i-company').value;
-  G.about   = $('i-about').value.trim();
-  showView('view-persona');
+  profile.name = $('i-name').value.trim();
+  profile.role = $('i-role').value.trim();
+  profile.about = $('i-about').value.trim();
+  const missing = setupStep === 0 && !profile.name ? $('i-name') : setupStep === 1 && !profile.role ? $('i-role') : null;
+  if (missing) {
+    missing.classList.remove('shake'); void missing.offsetWidth; missing.classList.add('shake'); missing.focus();
+    return toast(missing.id === 'i-name' ? 'Tell us your name first 🙂' : 'Which role are you going for?');
+  }
+  if (setupStep < 2) return setStep(setupStep + 1);
+  drawCast(); show('cast');
 });
-
-function selectPersona(card) {
-  document.querySelectorAll('.persona-card').forEach(c => c.classList.remove('selected'));
-  card.classList.add('selected');
-  G.persona = card.dataset.persona;
-  G.theme   = card.dataset.cls;
-  document.body.className = G.theme;
-  $('btn-start').disabled = false;
-}
-
-/* ═══════════════════════════════════════════════
-   START INTERVIEW
-═══════════════════════════════════════════════ */
-async function startInterview() {
-  if (!G.persona) return;
-  const ICONS = {'Friendly HR':'👔','Apathetic Startup Founder':'🚀','Brutal Tech Lead':'🧑‍💻','Fortune 500 Exec':'📈','Ruthless VC':'💼','Senior Partner':'🏛️','Strict Judge':'⚖️'};
-  const icon  = ICONS[G.persona]||'🤖';
-
-  $('trans-avatar').textContent = icon;
-  $('trans-title').innerHTML = `Connecting to <span style="color:var(--accent)">${G.persona}</span>...`;
-  showView('view-transition');
-
+$('s-back').onclick = () => setupStep ? setStep(setupStep - 1) : show('home');
+async function takeResume(file) {
+  const box = $('drop'), set = (icon, title, sub, state) => {
+    $('drop-ico').textContent = icon; $('drop-title').textContent = title; $('drop-sub').textContent = sub;
+    box.className = 'drop ' + state;
+  };
+  set('🫧', 'Reading your resume…', file.name, 'busy');
   try {
-    const combinedRole = `${G.domain} Student in ${G.course} applying for ${G.role}`;
-    const d = await api('/api/session/start', {
-      name:G.name, role:combinedRole, interviewType:G.type,
-      persona:G.persona, company:G.company, about:G.about
-    });
+    const r = await Resume.read(file);
+    $('i-about').value = r.text;
+    set('✅', file.name, `${r.pages ? `${r.pages} page${r.pages > 1 ? 's' : ''} · ` : ''}${r.text.length} characters added${r.trimmed ? ' (long resume, trimmed)' : ''} · tap to change`, 'done');
+    const at = box.getBoundingClientRect(); FX.burst(at.x + 40, at.y + at.height / 2, 14, 70); FX.blip(600, 1300, 0.14);
+  } catch (e) {
+    set('⚠️', 'Try another file', e.message, 'bad');
+    toast(e.message, 5000);
+  }
+}
+$('i-file').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) takeResume(f); });
+['dragenter', 'dragover'].forEach(t => $('drop').addEventListener(t, e => { e.preventDefault(); $('drop').classList.add('over'); }));
+$('drop').addEventListener('dragleave', () => $('drop').classList.remove('over'));
+$('drop').addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) takeResume(f); });
+// a file dropped just outside the box must not replace the page
+['dragover', 'drop'].forEach(t => addEventListener(t, e => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); }));
 
-    G.sessionId  = d.sessionId;
-    G.currentQ   = 0;
-    G.done       = false;
-    G.fillers    = {um:0,uh:0,like:0,basically:0,actually:0};
-    G.procStats  = {totalTicks:0, away:0, cheat:0, tabSwitches:0, lookLeft:0, lookRight:0};
+/* ── Interviewer cast ── */
+function drawCast() {
+  const keys = FIELDS[profile.field].cast;
+  if (!keys.includes(profile.persona)) profile.persona = '';
+  $('c-next').disabled = !profile.persona;
+  $('cast-grid').replaceChildren(...keys.map((key, i) => {
+    const c = CAST[key], card = el('div', 'card paper'), faceBox = el('div', 'face');
+    card.tabIndex = 0; card.setAttribute('role', 'button'); card.setAttribute('aria-pressed', key === profile.persona);
+    card.style.animationDelay = i * 0.12 + 's';
+    const hear = el('button', 'mini', '🔊 hear me'); hear.type = 'button';
+    card.append(faceBox, el('h3', '', c.name), el('div', 'role', key), el('q', '', c.quote), el('div', 'spice', `Heat: ${'🌶️'.repeat(c.spice)}`), hear);
+    const face = Avatar.create(faceBox, key);
+    const pick = () => {
+      profile.persona = key;
+      [...$('cast-grid').children].forEach(x => x.setAttribute('aria-pressed', x === card));
+      $('c-next').disabled = false;
+    };
+    card.onclick = pick;
+    card.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === card) { e.preventDefault(); pick(); } };
+    hear.onclick = e => { e.stopPropagation(); Voice.speak(c.quote, c, face, null, backupVoice); };
+    return card;
+  }));
+}
+$('c-next').onclick = () => {
+  Voice.hush();
+  Avatar.create($('ready-face'), profile.persona);
+  resetChecks();
+  show('ready');
+  Proctor.preload();
+};
 
-    $('ch-icon').textContent = icon;
-    $('ch-name').textContent = G.persona;
-    $('ch-role').textContent = `${G.role} · ${G.course}`;
-    $('msgs').innerHTML = '';
-    updateFillers(); resetSTAR();
+/* ── Green room: permissions and calibration happen before the strict part ── */
+let proctored = true;
+function resetChecks() {
+  Proctor.close();
+  ['camera', 'mic', 'model', 'calibrate'].forEach(k => { $('k-' + k).className = ''; });
+  $('k-ms').textContent = ''; $('k-pct').textContent = '';
+  $('k-start').disabled = true; $('k-check').disabled = false;
+  $('k-check').querySelector('span').textContent = 'Turn on camera';
+}
+function checkStep(key, ok, extra) {
+  if (key === 'calibrate') $('k-pct').textContent = ok ? '' : `${extra}%`;
+  if (ok === null) { if (key === 'model') $('k-ms').textContent = `${extra}%`; return; }
+  const li = $('k-' + key), was = li.className;
+  li.className = ok ? 'ok' : 'no';
+  if (key === 'model' && ok) $('k-ms').textContent = `(${(extra / 1000).toFixed(1)}s)`;
+  if (ok && was !== 'ok') FX.blip(600, 1200);
+  if (key === 'calibrate' && ok) { $('k-start').disabled = false; const r = $('k-start').getBoundingClientRect(); FX.burst(r.x + r.width / 2, r.y, 20, 90); }
+  if (!ok && key !== 'mic') {
+    $('k-check').disabled = false; $('k-check').querySelector('span').textContent = 'Try again';
+    toast(key === 'camera' ? 'Camera is blocked. Allow it in the address bar, then try again.' : 'The focus model did not load. Check your internet.', 6000);
+  }
+}
+$('k-check').onclick = async () => {
+  FX.audio();
+  $('k-check').disabled = true; $('k-check').querySelector('span').textContent = 'Checking…';
+  if (await Proctor.open($('ready-cam'), { step: checkStep })) $('k-check').querySelector('span').textContent = 'Camera on ✓';
+};
+$('k-back').onclick = () => { Voice.hush(); Proctor.close(); show('cast'); };
+$('k-start').onclick = () => { if (Proctor.ready()) begin(true); };
+$('k-skip').onclick = () => {
+  if (!confirm('Practise without proctoring? Your report will say it was not proctored.')) return;
+  Proctor.close(); begin(false);
+};
 
+/* ── Interview ── */
+async function begin(withProctor) {
+  proctored = withProctor; FX.audio();
+  $('k-start').disabled = true;
+  if (proctored) document.documentElement.requestFullscreen?.().catch(() => {});
+  loading(`${CAST[profile.persona].name} is walking in…`);
+  try {
+    const d = await api('/api/session/start', { profile });
+    S = { id: d.sessionId, qa: [], asides: [], clarified: false, reaction: '', ended: false, question: '', started: Date.now(), qStarted: 0, fillers: 0, violations: [], tabSwitches: 0, busy: false, over: false, lastAway: 0, grace: Infinity };
+    loadingDone();
+    $('r-name').textContent = `${CAST[profile.persona].name} · ${profile.persona}`;
+    roomFace = Avatar.create($('room-face'), profile.persona);
+    $('r-history').replaceChildren(); $('r-answer').value = ''; $('r-fill').textContent = '0'; $('r-live').textContent = '';
+    drawStrikes(); clearFlags(); setMood('neutral'); showReaction('');
+    show('room');
+    S.timer = setInterval(tickRoom, 500);
+    const mine = S;
     setTimeout(() => {
-      clearInterval(G.sessionTick);
-      G.sessionStart = Date.now();
-      G.sessionTick  = setInterval(() => $('st-timer').textContent = fmt(Math.floor((Date.now()-G.sessionStart)/1000)), 1000);
-      showView('view-interview');
-      G.interviewActive = true;
-      lockExamProtocol();   // 🔒 Engage exam-grade lockdown
-      startProctoring();    // 📷 Start camera + AI
-      addQ(d.firstQuestion);
+      if (S !== mine || S.over) return;
+      if (proctored) Proctor.mount($('room-cam'));
+      ask(d.firstQuestion);
+    }, 600);
+    // the rules switch on only once the room is on screen
+    setTimeout(() => {
+      if (S !== mine || S.over) return;
+      S.grace = Date.now();
+      if (proctored) { S.wasFull = Boolean(document.fullscreenElement); Proctor.arm({ flag: onFlag, warn: onWarn }); }
     }, 2500);
-
-  } catch(e) { showView('view-setup'); toast(e.message); }
+  } catch (e) {
+    loadingDone(); toast(e.message);
+    $('k-start').disabled = !Proctor.ready();
+  }
 }
 
-/* ═══════════════════════════════════════════════
-   🔒 EXAM PROTOCOL — FULL LOCKDOWN
-   No copy-paste, no right-click, no keyboard cheats,
-   no tab switching, window blur detection.
-═══════════════════════════════════════════════ */
-let violationCount = 0;
-let snapshotCount = 0;
-
-async function captureViolationSnapshot(reason) {
-  if (!G.interviewActive || G.done || snapshotCount >= 10 || !G.sessionId) return;
-  snapshotCount++;
-
-  const v = $('pw-video');
-  const c = $('pw-canvas');
-  if (!v || !c) return;
-
-  const offC = document.createElement('canvas');
-  offC.width = v.videoWidth || 320;
-  offC.height = v.videoHeight || 240;
-  const ctx = offC.getContext('2d');
-
-  ctx.drawImage(v, 0, 0, offC.width, offC.height);
-  ctx.drawImage(c, 0, 0, offC.width, offC.height);
-
-  const b64 = offC.toDataURL('image/jpeg', 0.8);
-  try {
-    await api('/api/session/violation', { sessionId: G.sessionId, reason, image: b64 });
-  } catch(e) { console.error('Snap error', e); }
+function tickRoom() {
+  if (!S) return;
+  $('r-time').textContent = clock(Math.floor((Date.now() - S.started) / 1000));
+  const sec = (Date.now() - S.qStarted) / 1000;
+  $('r-pace').textContent = !S.qStarted || S.busy ? '–' : sec < 20 ? 'think' : sec <= 100 ? 'good' : 'wrap up';
 }
-
-function recordViolation(reason) {
-  if (!G.interviewActive || G.done) return;
-  violationCount++;
-  G.procStats.tabSwitches++;
-  G.procStats.cheat += 2;
-
-  $('viol-counter').textContent = `Violation #${violationCount}`;
-  $('cheat-overlay').classList.add('show');
-  addAlert(`🚨 ${reason}`);
-  setTimeout(() => $('cheat-overlay').classList.remove('show'), 2800);
-  
-  captureViolationSnapshot(reason);
+function progress(n) {
+  $('r-progress').replaceChildren(...Array.from({ length: MAX_Q }, (_, i) => el('i', i < n ? 'done' : i === n ? 'now' : '', i < n ? '✓' : String(i + 1))));
 }
-
-/* ═══════════════════════════════════════════════
-   CHAT LOGIC
-═══════════════════════════════════════════════ */
-function addQ(text) {
-  G.currentQ++;
-  const pct = (G.currentQ/6)*100;
-  $('st-prog').textContent = `${G.currentQ} / 6`;
-  $('pb-fill').style.width = pct+'%';
-  $('q-pill').textContent  = `Q ${G.currentQ} of 6`;
-
-  const m = $('msgs');
-  const b = document.createElement('div');
-  b.className = 'msg msg-ai';
-  b.innerHTML = `<div class="q-num">Question ${G.currentQ} of 6</div>${esc(text)}`;
-  m.appendChild(b); m.scrollTop = m.scrollHeight;
-
-  G.ansStart = Date.now();
-  clearInterval(G.ansTick);
-  G.ansTick = setInterval(updateAnsTimer, 500);
-  $('ans-input').disabled = false; $('send-btn').disabled = false;
-  $('ans-input').focus();
+function say() {
+  $('r-state').textContent = 'speaking…';
+  Voice.speak(`${S.reaction} ${S.question}`.trim(), CAST[profile.persona], roomFace, () => { $('r-state').textContent = 'listening 👂'; }, backupVoice);
 }
-
-function addA(text) {
-  const m = $('msgs');
-  const b = document.createElement('div');
-  b.className = 'msg msg-user'; b.textContent = text;
-  m.appendChild(b); m.scrollTop = m.scrollHeight;
+function lockDock(locked) {
+  S.busy = locked;
+  $('r-answer').disabled = locked; $('r-send').disabled = locked; $('r-mic').disabled = locked;
 }
-
-function showTyping() {
-  const m = $('msgs');
-  const b = document.createElement('div');
-  b.className = 'typing-wrap show'; b.id = 'typing';
-  b.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
-  m.appendChild(b); m.scrollTop = m.scrollHeight;
+const MOOD_TAGS = { pleased: '😊 impressed', neutral: '😐 neutral', annoyed: '😒 unimpressed', angry: '😠 upset', puzzled: '🤨 puzzled' };
+function setMood(name) {
+  const mood = MOOD_TAGS[name] ? name : 'neutral';
+  roomFace.mood(mood);
+  $('r-mood').textContent = MOOD_TAGS[mood];
+  $('r-mood').className = 'mood ' + mood;
+  document.querySelector('.stage').dataset.mood = mood;
 }
-function hideTyping() { $('typing')?.remove(); }
-
-const FILL_WORDS = ['um','uh','like','basically','actually'];
-function countFillers(t) {
-  const l = t.toLowerCase();
-  FILL_WORDS.forEach(w => { const m=l.match(new RegExp(`\\b${w}\\b`,'gi')); if(m) G.fillers[w]=(G.fillers[w]||0)+m.length; });
+function showReaction(text, mood) {
+  const quote = $('r-reaction');
+  quote.textContent = text; quote.hidden = !text; quote.className = mood || '';
 }
-function updateFillers() {
-  FILL_WORDS.forEach(w => { const n=G.fillers[w]||0; const e=$('fw-'+w); if(e){e.textContent=n;e.classList.toggle('hot',n>=3);} });
+function ask(q, reaction = '') {
+  S.question = q; S.reaction = reaction; S.qStarted = Date.now();
+  progress(S.qa.length);
+  $('r-qnum').textContent = `Question ${S.qa.length + 1} of ${MAX_Q}`;
+  $('r-question').textContent = q;
+  const box = $('r-question').parentElement;
+  box.classList.remove('fresh'); void box.offsetWidth; box.classList.add('fresh');
+  detectStar(''); lockDock(false); say();
 }
+$('r-replay').onclick = () => S && !S.over && !recorder && say();
 
 const STAR = {
-  S:['situation','context','background','when i','at my','we were'],
-  T:['task','goal','objective','responsible','needed to','had to','my job'],
-  A:['action','i decided','i implemented','i built','i created','i led','i reached'],
-  R:['result','outcome','impact','achieved','increased','reduced','improved','as a result'],
+  S: /\b(situation|context|background|when i|at my|we were)\b/i, T: /\b(task|goal|objective|responsible|needed to|had to|my job)\b/i,
+  A: /\b(action|i decided|i implemented|i built|i created|i led|i added|i used)\b/i, R: /\b(result|outcome|impact|achieved|increased|reduced|improved)\b/i
 };
-function detectSTAR(t) {
-  const l = t.toLowerCase();
-  Object.keys(STAR).forEach(k => $('sb-'+k).classList.toggle('lit', STAR[k].some(kw => l.includes(kw))));
-}
-function resetSTAR() { ['S','T','A','R'].forEach(k => $('sb-'+k).classList.remove('lit')); }
+function detectStar(t) { document.querySelectorAll('.star span').forEach(s => s.classList.toggle('lit', STAR[s.dataset.s].test(t))); }
+$('r-answer').addEventListener('input', e => detectStar(e.target.value));
+$('r-answer').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
+$('r-send').onclick = () => send();
 
-function updateAnsTimer() {
-  if (!G.ansStart) return;
-  const sec  = Math.floor((Date.now()-G.ansStart)/1000);
-  const fill = $('ab-fill'), lbl = $('st-ans');
-  if (sec < 20)      { fill.style.width=(sec/20*40)+'%'; fill.style.background='#ff5757'; lbl.textContent='Too Short'; lbl.className='sc-val d'; }
-  else if (sec<=90)  { fill.style.width=(40+(sec-20)/70*50)+'%'; fill.style.background='var(--accent)'; lbl.textContent='Good ✓'; lbl.className='sc-val a'; }
-  else               { fill.style.width='93%'; fill.style.background='#f5a623'; lbl.textContent='Too Long'; lbl.className='sc-val w'; }
-}
-
-async function sendAnswer() {
-  if (G.done) return;
-  const ta  = $('ans-input');
-  const ans = ta.value.trim();
-  if (!ans) return;
-
-  ta.value=''; ta.disabled=true; $('send-btn').disabled=true;
-  clearInterval(G.ansTick); G.ansStart=null;
-  countFillers(ans); updateFillers(); detectSTAR(ans);
-  addA(ans); showTyping();
-
+async function send() {
+  if (!S || S.busy || S.over || recorder) return;
+  const answer = $('r-answer').value.trim();
+  if (!answer) return toast('Say or type something first.');
+  const mine = S;
+  Voice.hush(); lockDock(true);
+  $('r-state').textContent = 'thinking…';
+  const entry = { question: S.question, answer };
   try {
-    const d = await api('/api/session/answer', {sessionId:G.sessionId, answer:ans});
-    hideTyping();
-    if (d.done) {
-      G.done=true; G.interviewActive=false;
-      clearInterval(G.sessionTick);
-      loading(true, 'Analysing your performance…');
-      await doSummary();
-      loading(false);
-    } else {
-      addQ(d.nextQuestion); resetSTAR();
+    const d = await api('/api/session/answer', { profile, qa: [...S.qa, entry], asides: S.asides, clarified: S.clarified });
+    if (S !== mine) return;
+    entry.behaviour = d.behaviour;
+    (d.repeat ? S.asides : S.qa).push(entry);
+    S.clarified = d.repeat;
+    S.fillers += (answer.match(/\b(um+|uh+|basically|actually|you know)\b/gi) || []).length;
+    $('r-fill').textContent = S.fillers;
+    $('r-history').prepend(el('p', '', `Q${d.repeat ? S.qa.length + 1 : S.qa.length}. ${entry.question} — You: ${answer}`));
+    $('r-answer').value = ''; $('r-live').textContent = '';
+    setMood(d.mood);
+    showReaction(d.reaction, d.mood);
+    if (d.behaviour === 'abusive') conductAlert(d);
+    else if (d.behaviour === 'dismissive') toast('😒 Watch your tone. It goes in your report.');
+    else FX.blip(500, 1100, 0.15);
+    if (!d.done) return ask(d.nextQuestion, d.reaction);
+    wrapUpInterview(d);
+  } catch (e) {
+    if (S !== mine) return;
+    lockDock(false); $('r-state').textContent = 'listening 👂';
+    toast(e.message);
+  }
+}
+
+function conductAlert(d) {
+  buzz();
+  const alarm = $('alarm'); alarm.classList.remove('run'); void alarm.offsetWidth; alarm.classList.add('run');
+  const left = d.maxWarnings - d.warnings;
+  popCard('🤬', d.ended ? 'INTERVIEW ENDED' : `CONDUCT WARNING ${d.warnings}`,
+    d.ended ? 'Repeated abusive language.' : left === 1 ? 'Final warning. Once more ends the interview.' : 'Abusive language is on the record.');
+}
+
+// The interviewer gets the last word before the report opens.
+function wrapUpInterview(d) {
+  const mine = S;
+  S.over = true; S.ended = d.ended; Proctor.disarm(); clearInterval(S.timer);
+  $('warn').classList.remove('show'); $('nudge').classList.remove('show');
+  progress(S.qa.length);
+  let left = false;
+  const go = () => { if (left || S !== mine) return; left = true; $('over').classList.remove('show'); finish(); };
+  if (d.ended) {
+    $('o-title').textContent = `${CAST[profile.persona].name} ended the interview`;
+    $('o-text').textContent = d.reaction;
+    $('over').classList.add('show');
+    $('o-ok').onclick = go;
+    Voice.speak(d.reaction, CAST[profile.persona], roomFace, null, backupVoice);
+  } else if (d.reaction) {
+    $('r-question').textContent = 'That was the last question.';
+    $('r-state').textContent = 'speaking…';
+    Voice.speak(d.reaction, CAST[profile.persona], roomFace, () => setTimeout(go, 700), backupVoice);
+    setTimeout(go, 12000);
+  } else go();
+}
+
+/* ── Mic with animation ── */
+const wave = $('r-wave');
+wave.replaceChildren(...Array.from({ length: 22 }, () => el('i')));
+function micUI(state) {
+  const mic = $('r-mic');
+  mic.className = 'mic' + (state === 'rec' ? ' rec' : state === 'busy' ? ' busy' : '');
+  mic.querySelector('.mic-ico').textContent = state === 'rec' ? '⏹' : state === 'busy' ? '🫧' : '🎤';
+  mic.setAttribute('aria-label', state === 'rec' ? 'Stop recording' : 'Start recording');
+  $('r-mic-label').textContent = state === 'rec' ? 'tap to finish' : state === 'busy' ? 'writing it down…' : 'tap to talk';
+  wave.classList.toggle('on', state === 'rec');
+  mic.style.setProperty('--level', 0);
+}
+function drawLevel(bins) {
+  let total = 0;
+  [...wave.children].forEach((bar, i) => { const v = bins[2 + i * 2] / 255; total += v; bar.style.height = 5 + v * 38 + 'px'; });
+  $('r-mic').style.setProperty('--level', (total / 22).toFixed(2));
+}
+let starting = false;
+$('r-mic').onclick = async () => {
+  if (!S || S.busy || S.over || starting) return;
+  if (recorder) return stopRecording();
+  starting = true; if (S.grace !== Infinity) S.grace = Math.max(S.grace, Date.now() + 1500);
+  const mine = S;
+  try {
+    const r = await Voice.record({ onLevel: drawLevel, onLive: t => { $('r-live').textContent = '“' + t.slice(-110) + '”'; } });
+    if (S !== mine || S.over) return r.cancel();
+    recorder = r;
+    micUI('rec'); $('r-send').disabled = true; $('r-state').textContent = 'listening 👂';
+    $('r-live').textContent = 'I am listening…'; FX.blip(300, 700);
+    r.limit = setTimeout(() => { if (recorder === r) stopRecording(); }, 120000);
+  } catch (e) {
+    toast(e.name === 'NotAllowedError' ? 'Mic is blocked. Allow it in the address bar, or type.' : e.message);
+  } finally { starting = false; }
+};
+async function stopRecording() {
+  const r = recorder, mine = S;
+  if (!r) return;
+  clearTimeout(r.limit);
+  recorder = null; micUI('busy'); lockDock(true);
+  try {
+    const { text } = await r.stop();
+    if (S !== mine) return;
+    if (!text) toast('I did not catch any words. Try once more.');
+    else {
+      $('r-answer').value = `${$('r-answer').value} ${text}`.trim().slice(0, 3000);
+      detectStar($('r-answer').value); FX.blip(700, 1200);
     }
-  } catch(e) { hideTyping(); ta.disabled=false; $('send-btn').disabled=false; toast(e.message); }
+  } catch (e) { toast(e.message); }
+  finally {
+    if (S === mine) { $('r-live').textContent = $('r-answer').value ? 'Check it, fix anything, then send.' : ''; lockDock(false); }
+    micUI('idle');
+  }
 }
 
-$('send-btn').addEventListener('click', sendAnswer);
-$('ans-input').addEventListener('keydown', e => { if (e.key==='Enter' && e.ctrlKey) { e.preventDefault(); sendAnswer(); } });
-$('ans-input').addEventListener('input', e => detectSTAR(e.target.value));
+/* ── Strict room: lockdown and focus events ── */
+const inRoom = () => S && !S.over && document.body.classList.contains('in-room');
+['copy', 'cut', 'paste', 'contextmenu', 'drop'].forEach(type => document.addEventListener(type, e => {
+  if (!inRoom()) return;
+  e.preventDefault();
+  if (type !== 'paste' && type !== 'drop') return;
+  if (proctored) onFlag({ type: 'paste', reason: 'Tried to paste an answer', image: Proctor.snapshot() });
+  else toast('Pasting is off in the interview room 🚫');
+}, true));
 
-/* ── Mic / Voice ── */
-function getBestMime() {
-  return ['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/mp4','audio/wav']
-    .find(t => MediaRecorder.isTypeSupported(t))||'';
+const FLAG_ICONS = { left: '🚪', fullscreen: '🖥️', item: '📱', missing: '🫥', crowd: '👥', away: '👀', covered: '🙈', paste: '📋' };
+const MAX_STRIKES = 5;
+function drawStrikes() {
+  const n = S ? S.violations.length : 0;
+  $('r-flags').replaceChildren(
+    el('small', '', !proctored ? 'not proctored' : n ? `${n} flag${n > 1 ? 's' : ''}${n >= MAX_STRIKES ? ' · marked for review' : ''}` : 'clean so far'),
+    ...(proctored ? Array.from({ length: MAX_STRIKES }, (_, i) => el('i', i < n ? 'hit' : '', i < n ? '🚩' : '')) : [])
+  );
 }
-
-$('mic-btn').addEventListener('click', async () => {
-  if (G.recording) { G.recorder.stop(); return; }
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({audio:true, video:false});
-    G.mimeType=''; G.chunks=[];
-    G.mimeType = getBestMime();
-    G.recorder = new MediaRecorder(stream, G.mimeType?{mimeType:G.mimeType}:{});
-    G.recorder.ondataavailable = e => { if(e.data&&e.data.size>0) G.chunks.push(e.data); };
-    G.recorder.onstop = async () => {
-      stream.getTracks().forEach(t=>t.stop());
-      G.recording=false; setMicState('transcribing');
-      const mime = G.mimeType||'audio/webm';
-      const ext  = mime.includes('ogg')?'.ogg':mime.includes('mp4')?'.mp4':'.webm';
-      const blob = new Blob(G.chunks, {type:mime});
-      const form = new FormData(); form.append('audio', blob, 'recording'+ext);
-      try {
-        const r = await fetch('/api/transcribe', {method:'POST', body:form});
-        const d = await r.json();
-        if (d.text) { const ta=$('ans-input'); ta.value=(ta.value+' '+d.text).trim(); detectSTAR(ta.value); countFillers(d.text); updateFillers(); }
-        else toast('No speech detected');
-      } catch(e) { toast('Transcription failed: '+e.message); }
-      setMicState('idle');
-    };
-    G.recorder.start(200); G.recording=true; setMicState('recording');
-  } catch(e) { toast('Mic error: '+e.message); }
+function buzz() { FX.blip(260, 90, 0.22, 0.12); setTimeout(() => FX.blip(220, 70, 0.28, 0.12), 150); if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(180); }
+function clearFlags() { $('flags').replaceChildren(); $('warn').classList.remove('show'); $('alarm').classList.remove('run'); }
+function onWarn(text) {
+  if (!inRoom() || !text) return $('warn').classList.remove('show');
+  $('warn').textContent = `⚠️ ${text}. Fix it before it is flagged.`;
+  $('warn').classList.add('show');
+}
+function onFlag({ type, reason, image }) {
+  if (!inRoom()) return;
+  const entry = { type, reason, timestamp: Date.now(), at: Math.floor((Date.now() - S.started) / 1000), image };
+  S.violations.push(entry);
+  if (image) api('/api/session/violation', { sessionId: S.id, image }).then(d => { entry.snapshotFile = d.snapshotFile; }).catch(() => {});
+  drawStrikes(); buzz();
+  $('warn').classList.remove('show');
+  const alarm = $('alarm'); alarm.classList.remove('run'); void alarm.offsetWidth; alarm.classList.add('run');
+  popCard(FLAG_ICONS[type] || '🚩', `FLAG #${S.violations.length}`, reason);
+}
+function popCard(icon, title, text) {
+  const card = el('div', 'flag paper');
+  const words = el('div');
+  words.append(el('strong', '', title), el('p', '', text));
+  card.append(el('span', 'flag-ico', icon), words);
+  $('flags').prepend(card);
+  while ($('flags').children.length > 3) $('flags').lastChild.remove();
+  setTimeout(() => { card.classList.add('rip'); setTimeout(() => card.remove(), 600); }, 3600);
+  const box = card.getBoundingClientRect(); FX.burst(box.x + box.width / 2, box.y + 60, 16, 90);
+}
+function fullStop(type, reason, text) {
+  onFlag({ type, reason, image: Proctor.snapshot() });
+  $('n-stamp').textContent = `FLAG #${S.violations.length}`;
+  $('n-text').textContent = text;
+  $('nudge').classList.add('show');
+}
+function leftRoom() {
+  if (!inRoom() || !proctored || Date.now() < S.grace) return;
+  const mine = S;
+  // wait a moment: browser popups blur the page for an instant and should not count
+  setTimeout(() => {
+    if (S !== mine || !inRoom() || Date.now() < S.grace || Date.now() - S.lastAway < 3000) return;
+    if (!document.hidden && document.hasFocus()) return;
+    S.lastAway = Date.now(); S.tabSwitches++;
+    fullStop('left', 'Left the interview window', 'You stepped out of the interview. It is on the record. Come back and finish strong.');
+  }, 450);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) leftRoom(); });
+addEventListener('blur', leftRoom);
+document.addEventListener('fullscreenchange', () => {
+  if (!inRoom() || !proctored) return;
+  if (document.fullscreenElement) { S.wasFull = true; return; }
+  if (!S.wasFull || Date.now() < S.grace) return;
+  S.wasFull = false; S.lastAway = Date.now();
+  fullStop('fullscreen', 'Left full screen', 'Full screen is part of the room rules. Jump back in.');
 });
+$('n-ok').onclick = () => {
+  $('nudge').classList.remove('show');
+  if (!S) return;
+  S.lastAway = Date.now();
+  if (proctored && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+};
 
-function setMicState(state) {
-  const btn = $('mic-btn');
-  btn.className = 'icon-btn'+(state==='recording'?' recording':state==='transcribing'?' transcribing':'');
-  btn.textContent = state==='recording'?'⏹':state==='transcribing'?'⏳':'🎤';
+function closeRoom() {
+  if (S) { S.over = true; clearInterval(S.timer); }
+  recorder?.cancel(); recorder = null; micUI('idle');
+  Voice.hush(); Proctor.close(); clearFlags();
+  $('nudge').classList.remove('show'); $('over').classList.remove('show');
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
-
-/* ═══════════════════════════════════════════════
-   📷 PROCTORING — FIXED FACE DETECTION ENGINE
-   Uses @tensorflow-models/face-detection (MediaPipe)
-   6 keypoints: rightEye, leftEye, noseTip,
-                mouthCenter, rightEarTragion, leftEarTragion
-   Nose deviation from ear midpoint → accurate head-turn detection
-═══════════════════════════════════════════════ */
-let proctorWorker = null;
-let pwCanvasCtx = null;
-let pwOffCanvas = null;
-let proctorFrameId = 0;
-
-async function startProctoring() {
-  const pw = $('pw'); pw.classList.add('show');
-
-  try {
-    G.camStream = await navigator.mediaDevices.getUserMedia({video:{width:320,height:240,facingMode:'user'},audio:true});
-    const v = $('pw-video'); v.srcObject = G.camStream;
-    await v.play();
-  } catch(e) {
-    setLed('warn');
-    $('pw-body').innerHTML = `<div class="pw-no-cam">📵 Camera access denied.<br>Grant permission.</div>`;
+$('r-leave').onclick = () => {
+  S.grace = Infinity;   // the confirm box itself must not count as leaving
+  if (!confirm('Leave this interview? Your answers will not be saved.')) {
+    S.grace = Date.now() + 1500;
+    if (proctored && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
     return;
   }
+  closeRoom(); S = null; show('home');
+};
 
-  setupAudioProctoring(G.camStream);
-
-  $('pw-stxt').textContent = 'Booting AI Worker…';
-  proctorWorker = new Worker('js/proctorWorker.js');
-  proctorWorker.onmessage = handleWorkerMessage;
-  proctorWorker.postMessage({ type: 'INIT' });
+/* ── Report ── */
+async function finish() {
+  progress(S.qa.length);
+  const stats = Proctor.stats(), mine = S;
+  closeRoom();
+  const body = { sessionId: mine.id, profile, qa: mine.qa, asides: mine.asides, ended: mine.ended, integrity: { ...stats, proctored, tabSwitches: mine.tabSwitches, violations: mine.violations.map(({ image, ...v }) => v) } };
+  const attempt = async () => {
+    loading('Your buddy is reading your answers…');
+    try {
+      const report = await api('/api/session/summary', body);
+      loadingDone(); drawReport(report, mine); show('report');
+      setTimeout(() => {
+        $('p-arc').style.strokeDashoffset = 326.7 * (1 - report.finalScore / 100);
+        countUp($('p-score'), report.finalScore);
+        document.querySelectorAll('.bar i').forEach(b => { b.style.width = b.dataset.w + '%'; });
+        if (report.conduct.rating === 'Professional') FX.rain();
+      }, 800);
+    } catch (e) { loadingFailed(e.message, attempt); }
+  };
+  attempt();
 }
-
-function handleWorkerMessage(e) {
-  const d = e.data;
-  if (d.type === 'STATUS') {
-    $('pw-stxt').textContent = d.msg;
-  } else if (d.type === 'READY') {
-    G.modelsLoaded = true;
-    setLed('ok');
-    $('pw-stxt').textContent = '✅ Proctoring Active (30 FPS)';
-    G.faceTick = setInterval(sendFrameToWorker, 100);
-  } else if (d.type === 'RESULT') {
-    processWorkerResults(d.faces, d.objects);
-  } else if (d.type === 'ERROR') {
-    setLed('warn');
-    $('pw-stxt').textContent = '⚠️ AI Worker Failed';
-    G.faceTick = setInterval(runFaceTrackingFallback, 1500);
-  }
+function countUp(node, to) {
+  const t0 = performance.now();
+  const step = t => { const k = Math.min(1, (t - t0) / 1300); node.textContent = Math.round(to * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+  setTimeout(() => { node.textContent = to; }, 1500);
 }
-
-function sendFrameToWorker() {
-  if (!G.modelsLoaded || !proctorWorker) return;
-  const v = $('pw-video');
-  if (!v || v.readyState < 2) return;
-
-  if (!pwOffCanvas) {
-    pwOffCanvas = document.createElement('canvas');
-    pwOffCanvas.width = v.videoWidth || 320;
-    pwOffCanvas.height = v.videoHeight || 240;
-    pwCanvasCtx = pwOffCanvas.getContext('2d', { willReadFrequently: true });
-  }
-
-  pwCanvasCtx.drawImage(v, 0, 0, pwOffCanvas.width, pwOffCanvas.height);
-  const imgData = pwCanvasCtx.getImageData(0, 0, pwOffCanvas.width, pwOffCanvas.height);
-  
-  proctorFrameId++;
-  proctorWorker.postMessage({ type: 'DETECT', imageData: imgData, frameId: proctorFrameId });
+const LINKS = {
+  video: ['▶️', q => `https://www.youtube.com/results?search_query=${q}`, 'YouTube'],
+  read: ['📖', q => `https://www.google.com/search?q=${q}`, 'Google'],
+  practice: ['🛠️', q => `https://www.google.com/search?q=${q}+practice+exercises`, 'Practice'],
+  course: ['🎓', q => `https://www.coursera.org/search?query=${q}`, 'Coursera']
+};
+function drawConduct(c) {
+  const box = $('p-conduct'), tone = c.rating === 'Professional' ? 'good' : c.rating === 'Needs polish' ? 'mid' : 'bad';
+  box.className = `conduct paper ${tone}`;
+  const counts = [c.abusive && `${c.abusive} abusive`, c.dismissive && `${c.dismissive} dismissive`, c.confused && `${c.confused} asked to clarify`].filter(Boolean).join(' · ');
+  box.replaceChildren(el('h3', '', '🤝 How you came across'), el('span', 'rating', c.rating), el('p', '', c.note));
+  if (counts) box.append(el('p', 'counts', counts + (c.ended ? ' · interview ended early' : '')));
+  c.moments.forEach(m => {
+    const row = el('div', 'moment');
+    row.append(el('b', '', `Q${m.question}: ${m.what}`), el('span', '', `Try instead: ${m.betterWay}`));
+    box.append(row);
+  });
 }
+function drawReport(r, session) {
+  const buddy = Avatar.create($('buddy-face'), 'buddy');
+  $('p-headline').textContent = r.headline;
+  $('p-note').textContent = r.buddyNote;
+  $('p-score').textContent = '0';
+  $('p-arc').style.strokeDashoffset = 326.7;
 
-/* ── Face Tracking — 6-Keypoint Head Pose ── */
-function processWorkerResults(faces, objects) {
-  G.procStats.totalTicks++;
-  const canvas = $('pw-canvas');
-  const v = $('pw-video');
-  if (!canvas || !v) return;
-  
-  const W = canvas.width = v.videoWidth || 320;
-  const H = canvas.height = v.videoHeight || 240;
-  const ctx = canvas.getContext('2d');
-  ctx.clearRect(0,0,W,H);
+  $('p-subs').replaceChildren(...[['🗣️ Communication', r.subScores.communication, '#35dcc8'], ['🧠 Depth', r.subScores.depth, '#6c3bff'], ['⚡ Confidence', r.subScores.confidence, '#ff5fa8']].map(([label, v, color]) => {
+    const box = el('div', 'sub paper'), bar = el('div', 'bar'), fill = el('i');
+    fill.dataset.w = v; fill.style.setProperty('--c', color); bar.append(fill);
+    box.append(el('small', '', label), el('b', '', String(v)), bar);
+    return box;
+  }));
+  $('p-wins').replaceChildren(...r.strengths.map(s => el('div', 'win', '✨ ' + s)));
+  $('p-wins-title').hidden = !r.strengths.length;
+  drawConduct(r.conduct);
+  buddy.mood(r.conduct.rating === 'Professional' ? 'pleased' : 'puzzled');
 
-  if (objects && objects.length) {
-    const banned = ['cell phone','book','laptop','remote','keyboard'];
-    const found = objects.find(o => banned.includes(o.class) && o.score > 0.55);
-    if (found) {
-      G.procStats.cheat++;
-      const msg = `🚨 Prohibited item: ${found.class}`;
-      setLed('danger'); $('pw-stxt').textContent = msg;
-      addAlert(msg); captureViolationSnapshot(msg);
-      ctx.strokeStyle = 'red'; ctx.lineWidth = 2;
-      ctx.strokeRect(...found.bbox);
-    }
-  }
-
-  if (!faces || faces.length === 0) {
-    G.procStats.away++;
-    setLed('warn'); $('pw-stxt').textContent = '⚠️ No face detected';
-    if (G.procStats.away % 10 === 1) addAlert('⚠️ Face not visible');
-    return;
-  }
-
-  if (faces.length > 1) {
-    G.procStats.cheat++;
-    setLed('danger'); $('pw-stxt').textContent = `🚨 Multiple faces (${faces.length})`;
-    addAlert(`🚨 Multiple faces detected`);
-    captureViolationSnapshot('Multiple faces detected');
-    return;
-  }
-
-  const face = faces[0];
-  if (!face.keypoints) return;
-  
-  ctx.fillStyle = '#00d4a8';
-  face.keypoints.forEach(kp => { ctx.fillRect(kp.x, kp.y, 1.5, 1.5); });
-
-  const noseTip = face.keypoints[1];
-  const leftEar = face.keypoints[234];
-  const rightEar = face.keypoints[454];
-
-  if (noseTip && leftEar && rightEar) {
-    const earMidX = (rightEar.x + leftEar.x) / 2;
-    const faceWidth = Math.abs(rightEar.x - leftEar.x);
-    if (faceWidth > 5) {
-      const noseDev = (noseTip.x - earMidX) / faceWidth;
-      const TURN_THRESH = 0.22;
-      
-      if (noseDev > TURN_THRESH) {
-        G.procStats.away++; G.procStats.lookLeft++;
-        setLed('warn'); $('pw-stxt').textContent = '⚠️ Looking LEFT';
-        if(G.procStats.lookLeft % 10 === 1) captureViolationSnapshot('Looking LEFT');
-        drawDirectionArrow(canvas, W, H, 'left');
-        return;
-      }
-      if (noseDev < -TURN_THRESH) {
-        G.procStats.away++; G.procStats.lookRight++;
-        setLed('warn'); $('pw-stxt').textContent = '⚠️ Looking RIGHT';
-        if(G.procStats.lookRight % 10 === 1) captureViolationSnapshot('Looking RIGHT');
-        drawDirectionArrow(canvas, W, H, 'right');
-        return;
-      }
-    }
-  }
-
-  setLed('ok');
-  $('pw-stxt').textContent = '✅ Secure & Focused';
-}
-
-/* Draw direction arrow hint on canvas */
-function drawDirectionArrow(canvas, W, H, dir) {
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = 'rgba(245,166,35,0.85)';
-  ctx.font = `bold ${Math.round(H*0.18)}px sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.fillText(dir==='left'?'← CENTRE':'→ CENTRE', W/2, H*0.15);
-}
-
-/* Fallback when AI models fail — just show green status */
-function runFaceTrackingFallback() {
-  G.procStats.totalTicks++;
-  setLed('ok');
-  $('pw-stxt').textContent = 'Basic mode (no AI model)';
-}
-
-/* ── Proctor UI Helpers ── */
-function setLed(s) { $('pw-led').className='pw-led'+(s==='warn'?' warn':s==='danger'?' danger':''); }
-function addAlert(msg) {
-  const box = $('pw-alerts');
-  const el  = document.createElement('div');
-  el.className = 'pw-alert fresh';
-  if (msg.includes('🚨')) el.classList.add('danger-txt');
-  const ts = `${String(new Date().getMinutes()).padStart(2,'0')}:${String(new Date().getSeconds()).padStart(2,'0')}`;
-  el.textContent = `${ts} ${msg}`;
-  box.insertBefore(el, box.firstChild);
-  while (box.children.length > 6) box.removeChild(box.lastChild);
-  setTimeout(() => el.classList.remove('fresh'), 1400);
-}
-
-$('pw-coll').addEventListener('click', e => {
-  e.stopPropagation();
-  G.pwCollapsed = !G.pwCollapsed;
-  $('pw-body').style.display  = G.pwCollapsed ? 'none' : 'block';
-  $('pw-coll').textContent    = G.pwCollapsed ? '+' : '−';
-});
-
-let audioCtx = null;
-let analyser = null;
-let micSource = null;
-let audioTick = null;
-
-function setupAudioProctoring(stream) {
-  try {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    analyser = audioCtx.createAnalyser();
-    analyser.fftSize = 512;
-    analyser.smoothingTimeConstant = 0.8;
-    micSource = audioCtx.createMediaStreamSource(stream);
-    micSource.connect(analyser);
-
-    audioTick = setInterval(() => {
-      if (!G.interviewActive || G.done || G.recording) return;
-
-      const dataArray = new Uint8Array(analyser.frequencyBinCount);
-      analyser.getByteFrequencyData(dataArray);
-      const avg = dataArray.reduce((a,b)=>a+b,0) / dataArray.length;
-
-      if (avg > 25) {
-        G.procStats.cheat++;
-        setLed('danger');
-        $('pw-stxt').textContent = `🚨 Suspicious audio detected`;
-        if (G.procStats.cheat % 6 === 1) {
-          addAlert(`🚨 Unauthorized talking detected`);
-          captureViolationSnapshot('Unauthorized Audio Detected');
-        }
-      }
-    }, 1000);
-  } catch(e) { console.error('Audio Proctoring failed', e); }
-}
-
-function stopProctoring() {
-  clearInterval(G.faceTick); clearInterval(audioTick);
-  G.faceTick=null; audioTick=null;
-  if (proctorWorker) { proctorWorker.terminate(); proctorWorker = null; }
-  if (audioCtx) { audioCtx.close(); audioCtx = null; }
-  if (G.camStream) { G.camStream.getTracks().forEach(t=>t.stop()); G.camStream=null; }
-  $('pw').classList.remove('show');
-}
-
-/* ═══════════════════════════════════════════════
-   SUMMARY & VERDICT
-═══════════════════════════════════════════════ */
-async function doSummary() {
-  stopProctoring();
-  G.interviewActive = false;
-  unlockExamProtocol();
-
-  try {
-    const d = await api('/api/session/summary', {sessionId:G.sessionId});
-
-    // Penalty math
-    const totalChecks = G.procStats.totalTicks || 1;
-    const awayPct     = G.procStats.away / totalChecks;
-    const focusPct    = Math.max(0, Math.round((1 - awayPct) * 100));
-    const hasCheated  = G.procStats.cheat > 0 || G.procStats.tabSwitches > 0;
-
-    let penalty = 0;
-    if (G.procStats.cheat     > 0)  penalty += 25;
-    if (G.procStats.tabSwitches > 0) penalty += 30;
-    if (focusPct < 85) penalty += Math.floor((85-focusPct)/2);
-
-    const finalScore = Math.max(0, d.overallScore - penalty);
-
-    $('v-focus').textContent  = focusPct + '%';
-    $('v-focus').style.color  = focusPct > 85 ? 'var(--accent)' : '#f5a623';
-
-    let cheatStatus = 'Clean';
-    if (G.procStats.tabSwitches > 0) cheatStatus = `${G.procStats.tabSwitches}× Tab Switch`;
-    else if (G.procStats.cheat > 0)  cheatStatus = 'Item Detected';
-
-    $('v-cheat').textContent  = cheatStatus;
-    $('v-cheat').style.color  = hasCheated ? '#ff5757' : 'var(--accent)';
-    $('v-penalty').textContent = `-${penalty}`;
-
-    if (hasCheated) {
-      $('v-msg').textContent = `⚠️ Critical integrity violation (${cheatStatus}). Heavy deduction applied.`;
-      $('v-msg').style.color = '#ff5757';
-    } else if (focusPct < 85) {
-      $('v-msg').textContent = `⚠️ You looked away ${G.procStats.away} times. Maintain eye contact to improve your score.`;
-      $('v-msg').style.color = '#f5a623';
-    } else {
-      $('v-msg').textContent = '✅ Excellent focus and integrity maintained throughout the interview.';
-      $('v-msg').style.color = 'var(--muted)';
-    }
-
-    const totalFill = Object.values(G.fillers).reduce((a,b)=>a+b,0);
-    $('sum-meta').textContent = `${G.persona} · ${G.role} · ${G.type}`;
-
-    setTimeout(() => {
-      $('score-ring').style.strokeDashoffset = circumference - (finalScore/100)*circumference;
-      $('sum-score').textContent = finalScore;
-    }, 120);
-
-    const ss = d.subScores||{};
-    $('sub-comm').textContent  = ss.communication||'–';
-    $('sub-depth').textContent = ss.depth||'–';
-    $('sub-conf').textContent  = ss.confidence||'–';
-    $('nv-val').textContent    = Math.min(100, totalFill*8);
-    $('nv-desc').textContent   = `Based on ${totalFill} filler words detected`;
-
-    $('sum-str').innerHTML = (d.strengths||[]).map(s=>`<li>${esc(s)}</li>`).join('');
-    $('sum-imp').innerHTML = (d.improvements||[]).map(s=>`<li>${esc(s)}</li>`).join('');
-
-    const bl = $('bd-list'); bl.innerHTML='';
-    (d.questionBreakdown||[]).forEach((bd,i) => {
-      const el = document.createElement('div'); el.className='qa-item';
-      el.innerHTML = `
-        <div class="qa-head" onclick="this.parentElement.classList.toggle('open')">
-          <div class="qa-num">Q${i+1}</div>
-          <div class="qa-critique-short">${esc(bd.critique||'')}</div>
-          <div class="qa-score-badge">${bd.score}</div>
-          <span class="qa-tag tag-${bd.tag||'Average'}">${bd.tag||'Average'}</span>
-          <span class="qa-chevron">▾</span>
-        </div>
-        <div class="qa-body">
-          <div class="qa-qt">Q: ${esc(bd.question||'')}</div>
-          <div class="qa-at">${esc(bd.answer||'')}</div>
-          <button class="model-btn" onclick="loadMA(${i},this)">💡 What should I have said?</button>
-          <div class="ma-buls" id="mab-${i}"></div>
-        </div>`;
-      bl.appendChild(el);
+  $('p-gaps').replaceChildren(...r.skillGaps.map((g, i) => {
+    const card = el('article', `gap paper ${i % 2 ? 'tilt-r' : 'tilt-l'}`);
+    const level = el('span', 'level ' + (g.level === 'Just starting' ? 'l0' : g.level === 'Almost there' ? 'l2' : ''), g.level);
+    card.append(level, el('h4', '', g.skill), el('p', '', g.why), el('p', 'first', '👉 First step: ' + g.firstStep));
+    g.resources.forEach(res => {
+      const [icon, url, site] = LINKS[res.type];
+      const a = el('a', 'res'); a.href = url(encodeURIComponent(res.query)); a.target = '_blank'; a.rel = 'noopener';
+      a.append(el('span', '', icon), el('span', '', res.label), el('em', '', site + ' ↗'));
+      card.append(a);
     });
+    return card;
+  }));
 
-    showView('view-summary');
-  } catch(e) { toast(e.message); }
-}
+  $('p-plan').replaceChildren(...r.weekPlan.map((task, i) => {
+    const li = el('li'), label = el('label'), box = el('input');
+    box.type = 'checkbox';
+    box.onchange = () => { if (box.checked) { const b = box.getBoundingClientRect(); FX.burst(b.x + 12, b.y + 12); FX.blip(500, 1300); } };
+    label.append(box, el('span', '', task.replace(/^day\s*\d+\s*[:\-–]\s*/i, `Day ${i + 1}: `)));
+    li.append(label);
+    return li;
+  }));
 
-async function loadMA(idx, btn) {
-  btn.disabled=true; btn.textContent='Loading…';
-  try {
-    const d = await api('/api/session/model-answer', {sessionId:G.sessionId, questionIndex:idx});
-    $('mab-'+idx).innerHTML = (d.bullets||[]).map(b=>`<div class="ma-bul">• ${esc(b)}</div>`).join('');
-    btn.style.display='none';
-  } catch(e) { btn.disabled=false; btn.textContent='💡 What should I have said?'; toast(e.message); }
-}
+  $('p-answers').replaceChildren(...r.questions.map((q, i) => {
+    const d = el('details', 'answer paper'), s = el('summary'), body = el('div');
+    s.append(el('b', '', String(q.score)), el('span', '', `Q${i + 1}. ${q.question}`));
+    const better = el('button', 'mini no-print', '💡 Show me a strong answer'), out = el('div');
+    better.onclick = async () => {
+      better.disabled = true; better.textContent = 'Thinking…';
+      try {
+        const m = await api('/api/session/model-answer', { profile, question: q.question, answer: q.answer });
+        out.replaceChildren(...m.bullets.map(b => el('p', '', '• ' + b))); better.remove();
+      } catch (e) { better.disabled = false; better.textContent = '💡 Show me a strong answer'; toast(e.message); }
+    };
+    body.append(el('p', 'you', 'You said: ' + q.answer), el('p', '', '✅ What worked: ' + q.whatWorked), el('p', '', '🔧 Try this: ' + q.tryThis), better, out);
+    d.append(s, body);
+    return d;
+  }));
 
-function resetApp() {
-  clearInterval(G.sessionTick); clearInterval(G.ansTick);
-  stopProctoring();
-  G.interviewActive = false;
-  unlockExamProtocol();
-  violationCount = 0;
-  Object.assign(G, {sessionId:null,currentQ:0,fillers:{um:0,uh:0,like:0,basically:0,actually:0},done:false});
-  $('ans-input').value=''; $('ans-input').disabled=false; $('send-btn').disabled=false;
-  document.querySelectorAll('.persona-card').forEach(c=>c.classList.remove('selected'));
-  $('btn-start').disabled=true;
-  updateFormDynamics();
-  showView('view-setup');
+  const it = r.integrity, lines = [];
+  if (!it.proctored) lines.push('This round was practice only: not proctored.');
+  else {
+    lines.push(it.focusPct === null ? 'Camera focus: not measured this round.' : `Eyes on the screen: ${it.focusPct}% of the time.`);
+    lines.push(session.violations.length ? `${session.violations.length} flag${session.violations.length > 1 ? 's' : ''} raised${session.violations.length >= MAX_STRIKES ? ', so this round is marked for review' : ''}.` : 'Zero flags. Clean round. 👏');
+  }
+  const cuts = [it.deduction && `${it.deduction} for focus`, r.conduct.deduction && `${r.conduct.deduction} for conduct`].filter(Boolean);
+  lines.push(cuts.length ? `Skill score ${r.skillScore}, minus ${cuts.join(' and ')} = ${r.finalScore}. Easy points to win back next time.` : 'No points taken off.');
+  lines.push(`Filler words: ${session.fillers}.`);
+  const timeline = el('div', 'timeline');
+  session.violations.forEach((v, i) => {
+    const item = el('figure', 'shot');
+    if (v.image) { const img = el('img'); img.src = v.image; img.alt = `Snapshot for flag ${i + 1}`; item.append(img); }
+    item.append(el('figcaption', '', `${FLAG_ICONS[v.type] || '🚩'} ${clock(v.at)} · ${v.reason}`));
+    timeline.append(item);
+  });
+  $('p-focus').replaceChildren(el('h3', '', '🎯 Focus check'), ...lines.map(l => el('p', '', l)), timeline);
+
+  store.set('popprep-last', { score: r.finalScore, role: profile.role, at: Date.now() });
 }
+$('p-print').onclick = () => {
+  document.querySelectorAll('#report details').forEach(d => { d.open = true; });
+  print();
+};
+$('p-again').onclick = () => { S = null; drawCast(); show('cast'); };
+
+/* ── Boot ── */
+document.querySelectorAll('[data-go]').forEach(b => { b.onclick = () => { Voice.hush(); show(b.dataset.go); }; });
+function home() {
+  const last = store.get('popprep-last');
+  $('last').hidden = !last;
+  if (last) $('last').textContent = `Last round: ${last.score} for ${last.role}. Beat it? 🏁`;
+}
+$('go').onclick = () => { FX.audio(); setStep(0); show('setup'); Proctor.preload(); };
+$('logo').onclick = () => { if (inRoom() || $('loader').classList.contains('show')) return; Voice.hush(); Proctor.close(); home(); show('home'); };
+$('sound').onclick = () => {
+  FX.setMuted(!FX.isMuted());
+  $('sound').textContent = FX.isMuted() ? '🔇' : '🔊';
+  $('sound').setAttribute('aria-pressed', !FX.isMuted());
+};
+const heroFace = Avatar.create($('hero-face'), 'buddy');
+$('hero-face').onclick = () => Voice.speak('Hey! I am your prep buddy. Let us pop those nerves.', { voice: 'en-US-AvaMultilingualNeural', gender: 'f' }, heroFace, null, backupVoice);
+drawSetup(); home(); show('home', true);
+// start fetching the focus model as soon as the page is idle (skipped on data saver)
+if (!navigator.connection?.saveData) (window.requestIdleCallback || setTimeout)(() => Proctor.preload());
+fetch('/api/config').then(r => r.json()).then(c => { if (!c.ready) toast('Server has no AI key yet. Add OPENAI_API_KEY.', 8000); }).catch(() => {});

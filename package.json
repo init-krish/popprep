@@ -1,14 +1,20 @@
 {
-  "name": "vibe-check-v5",
-  "version": "5.0.0",
+  "name": "popprep",
+  "version": "1.0.0",
+  "description": "AI interview rehearsal with on-device proctoring and a skill-gap glow-up map",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/krishnan-1176/popprep.git"
+  },
+  "homepage": "https://popprep.vercel.app",
+  "license": "MIT",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js"
   },
   "dependencies": {
-    "@xenova/transformers": "^2.17.2",
-    "cors": "^2.8.5",
+    "@andresaya/edge-tts": "^1.9.1",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "multer": "^1.4.5-lts.1",

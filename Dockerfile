@@ -15,6 +15,7 @@ RUN npm ci --only=production
 COPY . .
 
 # Expose the port the app runs on
+ENV HOST=0.0.0.0
 EXPOSE 3002
 
 # Command to run the app

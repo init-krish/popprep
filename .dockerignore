@@ -1,0 +1,8 @@
+.env
+.env.*
+data/results
+.backup-*
+.agents
+docs
+node_modules
+.git

@@ -1,69 +1,144 @@
-# ⚡ Vibe Check v5 - Enterprise Edition
+# PopPrep
 
-![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
-![Node.js](https://img.shields.io/badge/Node.js-20.x-green.svg)
-![Local LLM Compatible](https://img.shields.io/badge/LLM-Local_&_OpenAI-blue.svg)
-![TensorFlow.js](https://img.shields.io/badge/TensorFlow.js-Models-orange.svg)
+**Interview rehearsal buddy for campus placement — with a glow-up map that shows your skill gaps.**
 
-Vibe Check v5 is a **Self-Hosted AI Mock Interview Platform** specifically designed for **Universities and Placement Cells**. 
+| | |
+|---|---|
+| **Live demo** | [popprep.vercel.app](https://popprep.vercel.app) |
+| **Course context** | IILM · Gen AI & Prompt Engineering · Topic 3 (employment skill-gap analysis) |
+| **Team** | Unitron — Krishnan Madhuratnam, Adarsh Singh |
+| **License** | [MIT](LICENSE) |
 
-Unlike generic B2C interview apps, Vibe Check empowers institutions to maintain 100% student data privacy using Local LLMs, run their own custom question banks based on visiting companies, and track student performance through persistent local logging.
+PopPrep walks you through a short mock interview in Tech, Business, or Law. You pick a role and company style, answer six questions by voice or keyboard, and get a **glow-up map**: strengths, conduct notes, skill gaps with a first step, study links, and a five-day plan. An animated interviewer speaks with server-side TTS (Edge). **Your camera never leaves the browser** — face and object checks use [MediaPipe](https://developers.google.com/mediapipe) on the device.
 
 ---
 
-## ✨ Enterprise Features
+## Why PopPrep exists
 
-- **🔒 100% Data Privacy (Local LLM Support)**: Seamlessly point the backend to `Ollama`, `vLLM`, or `LM Studio` to run interviews entirely on your university's hardware. No student resumes or transcripts are sent to third parties.
-- **📚 Custom Placement Curriculums**: Use the `data/question_bank.json` to define "Pre-Asked Questions" for specific companies (e.g., Google, Amazon, TCS). The AI is dynamically instructed to weave these into the student's interview.
-- **📈 Student Analytics Logging**: Every completed interview generates a detailed JSON report in `data/results/`, capturing the full transcript, STAR method scores, and proctoring violations for placement cell review.
-- **👁️ Exam-Grade Proctoring**: 
-  - Real-time 6-Point Face Tracking.
-  - Tab switching and window blur detection.
-  - Cheat-prevention with automatic penalty scoring.
+Students often know they “did badly” in a mock interview but not **which skills** to fix before placement week. PopPrep ties every question to a role brief, scores the transcript with a small LLM, and returns actionable gaps instead of a single vague grade.
 
-## 🚀 Quick Start (Docker)
+---
 
-Run the application seamlessly using Docker Compose.
+## Features
+
+- **Four-step flow** — You → Interviewer → Room → Glow-up map  
+- **Fields** — Technology, Business, Law (roles, courses, company briefs in `config/fields.js`)  
+- **Voice** — Live captions in Chrome while you speak; optional Groq upload for a cleaner transcript  
+- **Interviewer voice** — Edge TTS on the server (no extra key)  
+- **Green room** — Webcam, mic, model load, “look at screen” before the strict room  
+- **Integrity flags** — Missing face, extra face, phone / book / laptop, tab switch, paste (practice mode can skip proctoring)  
+- **Report** — Communication, depth, confidence, skill gaps, week plan, printable summary  
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[index.html + app.js]
+    Proctor[proctor.js MediaPipe]
+    Voice[voice.js + Web Speech]
+    UI --> Proctor
+    UI --> Voice
+  end
+  subgraph Server
+    API[Express server.js]
+    TTS[Edge TTS]
+    LLM[OpenAI-compatible chat]
+    API --> TTS
+    API --> LLM
+  end
+  UI -->|session /answer /summary| API
+  Voice -->|optional audio| API
+```
+
+| Layer | What runs where |
+|--------|------------------|
+| Face & object detection | Browser (Face Landmarker + object detector, models cached) |
+| Interview copy & report | Server (`OPENAI_API_KEY` or compatible `AI_BASE_URL`) |
+| Speech synthesis | Server (`@andresaya/edge-tts`) |
+| Sessions on Vercel | Stateless API; no local `data/results/` on serverless |
+
+---
+
+## Quick start (local)
 
 ```bash
-# 1. Clone the repository
-git clone https://github.com/krishnanmadhuratnam/vibe-check-v5.git
-cd vibe-check-v5
+git clone https://github.com/krishnan-1176/popprep.git
+cd popprep
+npm install
+cp .env.example .env   # add OPENAI_API_KEY
+npm start              # http://localhost:3002
+```
 
-# 2. Configure AI Backend
-# For OpenAI:
-export OPENAI_API_KEY="sk-proj-..."
-# OR for Local LLM (e.g. Ollama):
-export OPENAI_API_KEY="dummy"
-export AI_BASE_URL="http://host.docker.internal:11434/v1"
+### Environment variables
 
-# 3. Build and Start
+| Variable | Required | Purpose |
+|----------|----------|---------|
+| `OPENAI_API_KEY` | Yes (unless `AI_BASE_URL`) | Questions, scoring, glow-up map |
+| `MODEL` | No | Default `gpt-4o-mini` |
+| `AI_BASE_URL` | No | Local OpenAI-compatible API (e.g. Ollama) |
+| `GROQ_API_KEY` | No | Faster server transcription; without it, browser captions + upload still work |
+
+**Never commit `.env`.** Use Vercel project secrets for production.
+
+Optional: `bash scripts/push-keys.sh` copies keys from your local `.env` into Vercel (values are not echoed).
+
+---
+
+## Deploy (Vercel)
+
+```bash
+vercel env add OPENAI_API_KEY production
+vercel env add GROQ_API_KEY production   # optional
+vercel --prod
+```
+
+The public site has no login. Set spending limits on your API keys.
+
+### Docker
+
+```bash
 docker compose up --build
 ```
-> The app will be available at http://localhost:3002
 
-## ⚙️ Configuration for Colleges
+---
 
-### Custom Question Banks
-Edit `data/question_bank.json` to add or modify questions for visiting companies:
-```json
-{
-  "Google/FAANG": [
-    "Explain the Event Loop in detail",
-    "Design a scalable URL shortener"
-  ]
-}
+## Project layout
+
+```
+config/fields.js      # Tech / Business / Law roles and briefs
+config/personas.js    # Interviewer prompts
+data/question_bank.json
+public/
+  index.html
+  css/app.css
+  js/app.js           # Flow and report UI
+  js/proctor.js       # On-device checks
+  js/voice.js         # TTS playback + recording
+  js/avatar.js        # Interviewer character
+  js/resume.js        # PDF/TXT read in browser
+server.js             # API routes
+utils/                # Audio, conduct, resume helpers
 ```
 
-### Accessing Student Results
-When a student finishes an interview, their detailed score breakdown and transcript are saved to the server. You can find them under:
-`data/results/<student_name>_<timestamp>.json`
+---
 
-## 🏗️ Architecture & Stack
+## Customise content
 
-- **Frontend**: Vanilla JavaScript, CSS3 Variables, TensorFlow.js (`face-detection`, `coco-ssd`).
-- **Backend**: Node.js, Express.js.
-- **AI Integration**: OpenAI SDK (Compatible with any OpenAI API format).
+Edit `config/fields.js` for new roles or companies, `data/question_bank.json` for question pools, and `config/personas.js` for interviewer tone.
 
-## 📄 License
-This project is licensed under the [MIT License](LICENSE).
+---
+
+## Related docs
+
+- [`docs/AGENT_TECHNICAL.md`](docs/AGENT_TECHNICAL.md) — older agent notes (partially superseded; trust this README and `public/` for the current build)
+
+---
+
+## Acknowledgements
+
+Face and object models from Google MediaPipe. Fonts: Bricolage Grotesque, DM Sans, Caveat.
+
+Built by **Unitron** for open use. Issues and PRs welcome on GitHub.

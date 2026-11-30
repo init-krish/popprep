@@ -1,256 +1,272 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
-<title>Vibe Check v5 - Pro Edition</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"/>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet"/>
-
-<!-- AI Models offloaded to Web Worker -->
-<link rel="stylesheet" href="css/styles.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PopPrep · interview rehearsal buddy</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%236C3BFF'/><circle cx='11' cy='11' r='4' fill='%23C6F432'/></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Caveat:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://storage.googleapis.com" crossorigin>
+<link rel="stylesheet" href="css/app.css">
 </head>
-<body class="persona-hr">
+<body>
+<canvas id="bubbles" aria-hidden="true"></canvas>
 
-<!-- Integrity Violation Overlay -->
-<div id="cheat-overlay">
-  <h1>🚨 INTEGRITY VIOLATION</h1>
-  <p>Tab switching / window focus loss detected.<br>This action has been logged and your score will be penalized.</p>
-  <div class="viol-count" id="viol-counter">Violation #1</div>
-</div>
+<header class="top">
+  <button class="logo" id="logo" type="button"><span class="logo-dot"></span>PopPrep</button>
+  <ol class="trail" id="trail" aria-label="Progress"><li>You</li><li>Interviewer</li><li>Room</li><li>Glow-up map</li></ol>
+  <button class="icon-btn" id="sound" type="button" aria-label="Toggle sounds" aria-pressed="true">🔊</button>
+</header>
 
-<!-- Paste Block Notice -->
-<div id="paste-block">⛔ Copy-Paste is disabled during the interview</div>
+<main>
+  <!-- HOME -->
+  <section class="screen active" id="home">
+    <div class="hero">
+      <div class="hero-copy">
+        <span class="sticker">your interview rehearsal buddy</span>
+        <h1>Pop the nerves.<br><em>Land the offer.</em></h1>
+        <p>Talk to an animated interviewer for six questions. Then get a kind, honest map of what to learn next, with places to learn it.</p>
+        <button class="btn btn-pop btn-big" id="go" type="button"><span>Let's pop in</span><b>→</b></button>
+        <p class="last" id="last" hidden></p>
+      </div>
+      <div class="hero-art">
+        <div class="hero-face" id="hero-face"></div>
+        <div class="float-note n1">6 questions<br>~10 min</div>
+        <div class="float-note n2">talk or type 🎤</div>
+        <div class="float-note n3">zero judgement<br>on the report</div>
+      </div>
+    </div>
+    <div class="how">
+      <article class="paper tilt-l"><b>1</b><h3>Tell us the dream</h3><p>Role, course and the kind of company you want.</p></article>
+      <article class="paper tilt-r"><b>2</b><h3>Face the room</h3><p>The interview stays serious, just like the real one.</p></article>
+      <article class="paper tilt-l"><b>3</b><h3>Get your glow-up map</h3><p>Skill gaps, first steps, videos and a 5-day plan.</p></article>
+    </div>
+  </section>
 
-<div class="bg-orbs"><div class="orb orb-1"></div><div class="orb orb-2"></div></div>
-<div id="loading"><div class="spinner"></div><p id="load-msg">Thinking…</p></div>
-<div id="toast"></div>
+  <!-- SETUP -->
+  <section class="screen" id="setup">
+    <form class="sheet paper" id="setup-form" novalidate>
+      <div class="dots" id="dots"><i></i><i></i><i></i></div>
 
-<!-- ═══════ VIEW: SETUP ═══════ -->
-<div id="view-setup" class="view active">
-  <div class="setup-wrapper">
-    <div class="setup-hero">
-      <div class="hero-icon">⚡</div>
-      <h1>Nail the Interview.<br>Before it Happens.</h1>
-      <p>Train against hyper-realistic AI personas. Real-time face tracking, strict anti-cheat proctoring, and instant STAR method analysis.</p>
-      <div class="feature-pills">
-        <div class="f-pill"><span>👁️</span> 6-Point Face Tracking</div>
-        <div class="f-pill"><span>🎙️</span> Whisper Voice AI</div>
-        <div class="f-pill"><span>🔒</span> Exam-Grade Proctoring</div>
-        <div class="f-pill"><span>⚡</span> GPU Accelerated</div>
+      <div class="step active" data-step="0">
+        <span class="hand">hey you 👋</span>
+        <h2>What should we call you?</h2>
+        <input id="i-name" class="big-input" maxlength="60" autocomplete="given-name" placeholder="Your first name">
+        <label class="lbl">Pick your world</label>
+        <div class="chips bubbles-row" id="c-field"></div>
+      </div>
+
+      <div class="step" data-step="1">
+        <span class="hand">dream big ✨</span>
+        <h2>What role are you chasing?</h2>
+        <input id="i-role" class="big-input" maxlength="80" placeholder="e.g. SDE Intern">
+        <div class="chips small" id="c-role"></div>
+        <label class="lbl">Your course</label>
+        <div class="chips" id="c-course"></div>
+        <label class="lbl">Interview focus</label>
+        <div class="chips" id="c-focus"></div>
+      </div>
+
+      <div class="step" data-step="2">
+        <span class="hand">almost there 🎯</span>
+        <h2>Company vibe?</h2>
+        <div class="chips" id="c-company"></div>
+        <label class="lbl">Your resume <small>(optional, makes questions personal)</small></label>
+        <label class="drop" id="drop">
+          <span class="drop-ico" id="drop-ico">📄</span>
+          <span><b id="drop-title">Drop your resume here or tap to choose</b><small id="drop-sub">PDF or TXT · read on your device</small></span>
+          <input type="file" id="i-file" accept=".pdf,.txt,application/pdf,text/plain" class="sr-only">
+        </label>
+        <label class="lbl" for="i-about">Check the text, or type a few lines</label>
+        <textarea id="i-about" maxlength="8000" rows="5" placeholder="Projects, internships, things you're proud of…"></textarea>
+      </div>
+
+      <div class="sheet-nav">
+        <button type="button" class="btn btn-ghost" id="s-back">← Back</button>
+        <button type="submit" class="btn btn-pop" id="s-next"><span>Next</span><b>→</b></button>
+      </div>
+    </form>
+  </section>
+
+  <!-- CAST -->
+  <section class="screen" id="cast">
+    <div class="center-head">
+      <span class="hand">choose your boss level</span>
+      <h2>Who's interviewing you?</h2>
+      <p>Tap a card to select. Tap “hear me” for a voice preview.</p>
+    </div>
+    <div class="cast-grid" id="cast-grid"></div>
+    <div class="row-nav">
+      <button class="btn btn-ghost" type="button" data-go="setup">← Back</button>
+      <button class="btn btn-pop" type="button" id="c-next" disabled><span>To the green room</span><b>→</b></button>
+    </div>
+  </section>
+
+  <!-- GREEN ROOM -->
+  <section class="screen" id="ready">
+    <div class="ready-grid">
+      <div class="paper ready-card">
+        <span class="hand">green room 🌿</span>
+        <h2>Face check, then you're on.</h2>
+        <div id="ready-cam"></div>
+        <ul class="checks">
+          <li id="k-camera"><span>📷</span><b>Camera allowed</b></li>
+          <li id="k-mic"><span>🎤</span><b>Microphone allowed</b></li>
+          <li id="k-model"><span>🧠</span><b>Focus model loaded <small id="k-ms"></small></b></li>
+          <li id="k-calibrate"><span>🎯</span><b>Look at the screen <small id="k-pct"></small></b></li>
+        </ul>
+        <button class="btn btn-pop" type="button" id="k-check"><span>Turn on camera</span><b>→</b></button>
+      </div>
+      <div class="paper ready-card rules">
+        <h3>Room rules (strict mode)</h3>
+        <p>🚩 Every slip raises a flag, with a snapshot.</p>
+        <p>👀 One face, looking at the screen.</p>
+        <p>📱 No phones, books or second laptops.</p>
+        <p>🖥️ Stay in full screen. No tab switching, copy or paste.</p>
+        <p>⌨️ Talk with the mic or type. Ctrl/⌘ + Enter sends.</p>
+        <p class="hand">Strict room, kind report. Promise 💜</p>
+        <div class="ready-face" id="ready-face"></div>
+        <button class="btn btn-pop btn-big" type="button" id="k-start" disabled><span>Start interview</span><b>→</b></button>
+        <button class="link" type="button" id="k-skip">practise without proctoring</button>
+        <button class="link" type="button" id="k-back">change interviewer</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ROOM -->
+  <section class="screen" id="room">
+    <div class="room-grid">
+      <aside class="stage">
+        <div class="avatar-wrap" id="room-face"></div>
+        <h3 id="r-name"></h3>
+        <p id="r-state" class="state">getting ready…</p>
+        <span class="mood" id="r-mood">😐 neutral</span>
+        <div class="q-bubbles" id="r-progress" aria-label="Question progress"></div>
+        <div class="stats">
+          <div><small>time</small><b id="r-time">0:00</b></div>
+          <div><small>pace</small><b id="r-pace">–</b></div>
+          <div><small>fillers</small><b id="r-fill">0</b></div>
+        </div>
+        <div id="room-cam"></div>
+        <div class="strikes" id="r-flags" aria-live="polite"></div>
+        <button class="link" type="button" id="r-leave">leave interview</button>
+      </aside>
+
+      <div class="desk">
+        <div class="question paper torn" aria-live="polite">
+          <span class="q-tag" id="r-qnum">Question 1 of 6</span>
+          <blockquote id="r-reaction" hidden></blockquote>
+          <p id="r-question"></p>
+          <button class="mini" type="button" id="r-replay">🔁 hear again</button>
+        </div>
+        <div class="dock">
+          <div class="star" title="STAR method hints"><span data-s="S">Situation</span><span data-s="T">Task</span><span data-s="A">Action</span><span data-s="R">Result</span></div>
+          <textarea id="r-answer" rows="5" maxlength="3000" placeholder="Tap the big mic and talk, or type here…"></textarea>
+          <p class="live" id="r-live" aria-live="polite"></p>
+          <div class="dock-row">
+            <div class="mic-zone">
+              <button type="button" class="mic" id="r-mic" aria-label="Start recording"><span class="ring"></span><span class="ring"></span><span class="mic-ico">🎤</span></button>
+              <div class="wave" id="r-wave" aria-hidden="true"></div>
+              <span class="mic-label" id="r-mic-label">tap to talk</span>
+            </div>
+            <button class="btn btn-pop" type="button" id="r-send"><span>Send answer</span><b>→</b></button>
+          </div>
+        </div>
+        <details class="history"><summary>Earlier answers</summary><div id="r-history"></div></details>
       </div>
     </div>
 
-    <div class="setup-form-container">
-      <div class="setup-card glass">
-        <h2>Set the Stage</h2>
-        <p class="desc">Define who you are and what role you're chasing.</p>
-        <form id="setup-form">
-          <div class="form-group">
-            <label>Full Name</label>
-            <input id="i-name" type="text" placeholder="e.g. Krishnan" autocomplete="off"/>
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label>Domain *</label>
-              <select id="i-domain" onchange="updateFormDynamics()">
-                <option value="Tech">Tech / Engineering</option>
-                <option value="Business">Business / Management</option>
-                <option value="Law">Law / Legal</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>Course / Degree *</label>
-              <select id="i-course"></select>
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label>Target Role *</label>
-              <input id="i-role" type="text" placeholder="e.g. SDE Intern" required autocomplete="off"/>
-            </div>
-            <div class="form-group">
-              <label>Interview Focus *</label>
-              <select id="i-type"></select>
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Company Style *</label>
-            <select id="i-company">
-              <option value="None">Standard</option>
-              <option value="Google/FAANG">Google / FAANG</option>
-              <option value="Startup">Startup</option>
-              <option value="Product Co">Product Co</option>
-              <option value="Consulting">Consulting</option>
-              <option value="Law Firm">Law Firm</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label>
-              Your Resume / Background
-              <button type="button" class="resume-upload-btn" onclick="document.getElementById('i-resume-file').click()">+ Upload .TXT</button>
-            </label>
-            <input type="file" id="i-resume-file" accept=".txt" style="display:none;" onchange="handleResumeUpload(event)">
-            <textarea id="i-about" placeholder="Type background or upload your .txt resume for context..."></textarea>
-          </div>
-          <button type="submit" class="btn btn-primary" style="width:100%;margin-top:.3rem;">Continue →</button>
-        </form>
+    <div class="pip" id="pip">
+      <div class="pip-head"><i id="pip-led"></i><span id="pip-status">Camera starting…</span><button type="button" id="pip-min" aria-label="Minimise camera">–</button></div>
+      <div class="pip-body" id="pip-body">
+        <video id="pip-video" muted playsinline></video>
+        <canvas id="pip-canvas"></canvas>
       </div>
     </div>
-  </div>
-</div>
+  </section>
 
-<!-- ═══════ VIEW: PERSONA ═══════ -->
-<div id="view-persona" class="view">
-  <div class="persona-wrap">
-    <h2 class="persona-title">Choose Your Interviewer</h2>
-    <p class="persona-sub">Real-world interviews aren't just about questions — they're about surviving the personality.</p>
-    <div class="persona-grid" id="persona-grid-container"></div>
-    <div class="persona-actions">
-      <button class="btn btn-ghost" onclick="showView('view-setup')">← Back</button>
-      <button id="btn-start" class="btn btn-primary" onclick="startInterview()" disabled>Start Interview →</button>
-    </div>
-  </div>
-</div>
-
-<!-- ═══════ VIEW: TRANSITION ═══════ -->
-<div id="view-transition" class="view">
-  <div class="trans-content">
-    <div class="trans-avatar" id="trans-avatar">🤖</div>
-    <h2 class="trans-title" id="trans-title">Connecting...</h2>
-    <div class="trans-bar-bg"><div class="trans-bar-fill"></div></div>
-    <div class="trans-sub">Initializing neural pathways</div>
-  </div>
-</div>
-
-<!-- ═══════ VIEW: INTERVIEW ═══════ -->
-<div id="view-interview" class="view">
-  <aside class="sidebar">
-    <div class="sb-logo">⚡ Vibe Check</div>
-    <div class="sc glass"> <div class="sc-lbl">Session Time</div> <div class="sc-val a" id="st-timer">0:00</div> </div>
-    <div class="sc glass">
-      <div class="sc-lbl">Progress</div> <div class="sc-val" id="st-prog">1 / 6</div>
-      <div class="pb-bg"><div class="pb-fill" id="pb-fill" style="width:16.6%"></div></div>
-    </div>
-    <div class="sc glass">
-      <div class="sc-lbl">Answer Pacing</div> <div class="sc-val" id="st-ans">–</div>
-      <div class="ab-bg"><div class="ab-fill" id="ab-fill"></div></div>
-    </div>
-    <div class="sc glass">
-      <div class="sc-lbl">STAR Method</div>
-      <div class="star-row">
-        <div class="sb-badge" id="sb-S">S</div> <div class="sb-badge" id="sb-T">T</div>
-        <div class="sb-badge" id="sb-A">A</div> <div class="sb-badge" id="sb-R">R</div>
-      </div>
-    </div>
-    <div class="sc glass">
-      <div class="sc-lbl">Filler Words</div>
-      <div class="fl-rows">
-        <div class="fl-row"><span class="fw">um</span><span class="fc" id="fw-um">0</span></div>
-        <div class="fl-row"><span class="fw">uh</span><span class="fc" id="fw-uh">0</span></div>
-        <div class="fl-row"><span class="fw">like</span><span class="fc" id="fw-like">0</span></div>
-        <div class="fl-row"><span class="fw">basically</span><span class="fc" id="fw-basically">0</span></div>
-        <div class="fl-row"><span class="fw">actually</span><span class="fc" id="fw-actually">0</span></div>
-      </div>
-    </div>
-  </aside>
-
-  <div class="chat-wrapper">
-    <div class="chat-hdr">
-      <div class="ch-left">
-        <div class="ch-icon" id="ch-icon">👔</div>
-        <div>
-          <span class="ch-name" id="ch-name">Friendly HR</span>
-          <span class="ch-role" id="ch-role">–</span>
+  <!-- REPORT -->
+  <section class="screen" id="report">
+    <div class="report">
+      <div class="buddy-hero">
+        <div class="buddy-face" id="buddy-face"></div>
+        <div class="speech">
+          <span class="hand">your buddy says</span>
+          <h2 id="p-headline"></h2>
+          <p id="p-note"></p>
+        </div>
+        <div class="score-ball">
+          <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><circle class="arc" id="p-arc" cx="60" cy="60" r="52"/></svg>
+          <b id="p-score">0</b><small>practice score</small>
         </div>
       </div>
-      <div class="q-pill" id="q-pill">Q 1 of 6</div>
-    </div>
-    <div class="chat-scroll" id="msgs"></div>
-    <div class="input-area">
-      <div class="input-row">
-        <textarea id="ans-input" class="ans-input" rows="2" placeholder="Type your answer… or tap 🎤 to record"></textarea>
-        <button class="icon-btn" id="mic-btn" title="Record Voice">🎤</button>
-        <button class="btn btn-primary" id="send-btn" style="height:44px;flex-shrink:0;">Send</button>
+
+      <div class="subs" id="p-subs"></div>
+
+      <div class="conduct paper" id="p-conduct"></div>
+
+      <h3 class="sec" id="p-wins-title">💪 You're already good at</h3>
+      <div class="wins" id="p-wins"></div>
+
+      <h3 class="sec">🌱 Level these up next</h3>
+      <p class="sec-sub">Not failures. Just your next unlocks, with where to learn each one.</p>
+      <div class="gaps" id="p-gaps"></div>
+
+      <h3 class="sec">🗓️ Your 5-day glow-up</h3>
+      <ol class="plan paper" id="p-plan"></ol>
+
+      <h3 class="sec">💬 Answer by answer</h3>
+      <div class="answers" id="p-answers"></div>
+
+      <div class="focus-note paper" id="p-focus"></div>
+
+      <div class="row-nav no-print">
+        <button class="btn btn-ghost" type="button" id="p-print">⬇ Save as PDF</button>
+        <button class="btn btn-pop btn-big" type="button" id="p-again"><span>Run it back</span><b>↻</b></button>
       </div>
-      <div class="input-hint">Ctrl+Enter to send · 🔒 Exam Protocol Active · Face tracking ON</div>
     </div>
+  </section>
+</main>
+
+<div class="alarm" id="alarm" aria-hidden="true"></div>
+<div class="warn-pill" id="warn" role="status"></div>
+<div class="flag-stack" id="flags" role="alert"></div>
+
+<div class="tear" id="tear" aria-hidden="true"><div class="half left"></div><div class="half right"></div></div>
+
+<div class="nudge" id="nudge" role="alertdialog" aria-modal="true" aria-labelledby="n-title">
+  <div class="paper torn">
+    <span class="stamp" id="n-stamp">FLAG</span>
+    <h2 id="n-title">Eyes back here 👀</h2>
+    <p id="n-text"></p>
+    <button class="btn btn-pop" type="button" id="n-ok"><span>Return to interview</span></button>
   </div>
 </div>
 
-<!-- ═══════ PROCTORING WIDGET ═══════ -->
-<div id="pw">
-  <div class="pw-hdr" id="pw-hdr">
-    <div class="pw-title"><div class="pw-led" id="pw-led"></div>🎥 Proctoring</div>
-    <button class="pw-coll" id="pw-coll">−</button>
-  </div>
-  <div class="pw-body" id="pw-body">
-    <div class="pw-vid-wrap">
-      <video id="pw-video" autoplay muted playsinline></video>
-      <canvas id="pw-canvas"></canvas>
-    </div>
-    <div class="pw-status" id="pw-status"><span>⏳</span><span id="pw-stxt">Loading…</span></div>
-    <div class="pw-alerts" id="pw-alerts"></div>
+<div class="nudge" id="over" role="alertdialog" aria-modal="true" aria-labelledby="o-title">
+  <div class="paper torn">
+    <span class="stamp">ENDED</span>
+    <h2 id="o-title"></h2>
+    <p id="o-text"></p>
+    <button class="btn btn-pop" type="button" id="o-ok"><span>See my report</span><b>→</b></button>
   </div>
 </div>
 
-<!-- ═══════ VIEW: SUMMARY ═══════ -->
-<div id="view-summary" class="view">
-  <div class="sum-wrap">
-    <div class="sum-header">
-      <h2>Interview Complete 🎉</h2>
-      <p id="sum-meta">–</p>
-    </div>
-    <div class="score-hero">
-      <div class="score-ring-wrap">
-        <svg viewBox="0 0 150 150">
-          <circle cx="75" cy="75" r="65" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="10"/>
-          <circle id="score-ring" cx="75" cy="75" r="65" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" stroke-dasharray="408.41" stroke-dashoffset="408.41" transform="rotate(-90 75 75)" style="transition:stroke-dashoffset 1.3s ease .3s"/>
-        </svg>
-        <div class="score-text">
-          <div class="score-num" id="sum-score">0</div>
-          <div class="score-lbl">Overall</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="proctor-verdict glass">
-      <h3>Integrity & Focus Verdict</h3>
-      <div class="pv-grid">
-        <div><div class="pv-val" id="v-focus">100%</div><div class="pv-lbl">Attention Level</div></div>
-        <div><div class="pv-val" id="v-cheat" style="color:var(--text);">Clean</div><div class="pv-lbl">Integrity Flags</div></div>
-        <div><div class="pv-val" id="v-penalty" style="color:#ff5757;">-0</div><div class="pv-lbl">Score Penalty</div></div>
-      </div>
-      <div class="pv-msg" id="v-msg">Your focus was excellent and no prohibited items were detected.</div>
-    </div>
-
-    <div class="subscores">
-      <div class="sub-card glass"><div class="sub-lbl">Communication</div><div class="sub-val" id="sub-comm">—</div></div>
-      <div class="sub-card glass"><div class="sub-lbl">Technical Depth</div><div class="sub-val" id="sub-depth">—</div></div>
-      <div class="sub-card glass"><div class="sub-lbl">Confidence</div><div class="sub-val" id="sub-conf">—</div></div>
-    </div>
-
-    <div class="nv-card glass">
-      <div class="nv-emoji" id="nv-emoji">😅</div>
-      <div class="nv-info"><strong>Nervousness Index</strong><small id="nv-desc">Based on filler word usage</small></div>
-      <div class="nv-val" id="nv-val">–</div>
-    </div>
-
-    <div class="feedback">
-      <div class="fb-card glass"><h3 class="str">✅ Strengths</h3><ul id="sum-str"></ul></div>
-      <div class="fb-card glass"><h3 class="imp">📈 To Improve</h3><ul id="sum-imp"></ul></div>
-    </div>
-
-    <div class="breakdown-title">Per-Question Breakdown</div>
-    <div class="qa-list" id="bd-list"></div>
-
-    <div class="sum-actions">
-      <button class="btn btn-primary" onclick="resetApp()">Practice Again →</button>
-    </div>
-  </div>
+<div class="loader" id="loader" role="status">
+  <div class="loader-bubbles"><i></i><i></i><i></i></div>
+  <p id="load-msg">Thinking…</p>
+  <button class="btn btn-pop" type="button" id="load-retry" hidden><span>Try again</span></button>
 </div>
 
+<div class="toast" id="toast" role="status"></div>
+
+<script src="/api/fields.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/avatar.js"></script>
+<script src="js/voice.js"></script>
+<script src="js/proctor.js"></script>
+<script src="js/resume.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
