@@ -65,7 +65,7 @@ flowchart LR
 ## Quick start (local)
 
 ```bash
-git clone https://github.com/krishnan-1176/popprep.git
+git clone https://github.com/init-krish/popprep.git
 cd popprep
 npm install
 cp .env.example .env   # add OPENAI_API_KEY

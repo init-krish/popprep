@@ -4,7 +4,7 @@
   "description": "AI interview rehearsal with on-device proctoring and a skill-gap glow-up map",
   "repository": {
     "type": "git",
-    "url": "https://github.com/krishnan-1176/popprep.git"
+    "url": "https://github.com/init-krish/popprep.git"
   },
   "homepage": "https://popprep.vercel.app",
   "license": "MIT",
