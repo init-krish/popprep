@@ -49,7 +49,7 @@ flowchart LR
   subgraph Server
     API[Express server.js]
     TTS[Edge TTS]
-    LLM[OpenAI-compatible chat]
+    LLM[Groq chat, pool of keys]
     API --> TTS
     API --> LLM
   end
@@ -60,7 +60,7 @@ flowchart LR
 | Layer | What runs where |
 |--------|------------------|
 | Face & object detection | Browser (Face Landmarker + object detector, models cached) |
-| Interview copy & report | Server (`OPENAI_API_KEY` or compatible `AI_BASE_URL`) |
+| Interview copy & report | Server: Groq (`openai/gpt-oss-120b`) through a pool of keys that fails over when one runs out |
 | Speech synthesis | Server (`@andresaya/edge-tts`) |
 | Sessions on Vercel | Stateless API; no local `data/results/` on serverless |
 
@@ -72,7 +72,7 @@ flowchart LR
 git clone https://github.com/init-krish/popprep.git
 cd popprep
 npm install
-cp .env.example .env   # add OPENAI_API_KEY
+cp .env.example .env   # add GROQ_API_KEYS
 npm start              # http://localhost:3002
 ```
 
@@ -80,10 +80,10 @@ npm start              # http://localhost:3002
 
 | Variable | Required | Purpose |
 |----------|----------|---------|
-| `OPENAI_API_KEY` | Yes (unless `AI_BASE_URL`) | Questions, scoring, glow-up map |
-| `MODEL` | No | Default `gpt-4o-mini` |
-| `AI_BASE_URL` | No | Local OpenAI-compatible API (e.g. Ollama) |
-| `GROQ_API_KEY` | No | Faster server transcription; without it, browser captions + upload still work |
+| `GROQ_API_KEYS` | Yes | One or more Groq keys, comma separated. Every call uses the key with the most quota left and moves to the next one when a key is rate limited. |
+| `GROQ_MODEL` | No | Default `openai/gpt-oss-120b` (run with low reasoning effort) |
+| `RATE_LIMIT` | No | Requests per visitor per minute, default 40 |
+| `AI_DAILY_LIMIT` | No | AI calls per visitor per day, default 120 (an interview is about 10) |
 
 **Never commit `.env`.** Use Vercel project secrets for production.
 
@@ -94,8 +94,7 @@ Optional: `bash scripts/push-keys.sh` copies keys from your local `.env` into Ve
 ## Deploy (Vercel)
 
 ```bash
-vercel env add OPENAI_API_KEY production
-vercel env add GROQ_API_KEY production   # optional
+vercel env add GROQ_API_KEYS production   # paste the keys, comma separated
 vercel --prod
 ```
 

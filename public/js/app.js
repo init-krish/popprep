@@ -648,4 +648,4 @@ $('hero-face').onclick = () => Voice.speak('Hey! I am your prep buddy. Let us po
 drawSetup(); home(); show('home', true);
 // start fetching the focus model as soon as the page is idle (skipped on data saver)
 if (!navigator.connection?.saveData) (window.requestIdleCallback || setTimeout)(() => Proctor.preload());
-fetch('/api/config').then(r => r.json()).then(c => { if (!c.ready) toast('Server has no AI key yet. Add OPENAI_API_KEY.', 8000); }).catch(() => {});
+fetch('/api/config').then(r => r.json()).then(c => { if (!c.ready) toast('Server has no AI key yet. Add GROQ_API_KEYS.', 8000); }).catch(() => {});

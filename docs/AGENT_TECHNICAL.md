@@ -30,8 +30,8 @@ Core loop: **6 questions** per session → LLM interviewer in character → opti
 |-------|------------|--------|
 | Runtime | Node.js 20.x | `package.json` scripts: `start`, `dev` (nodemon) |
 | HTTP | Express 4 | REST JSON API + static `public/` |
-| LLM client | `openai` npm SDK | OpenAI-compatible API; `AI_BASE_URL` for local servers |
-| Speech → text | OpenAI `whisper-1` | `POST /api/transcribe`, multipart audio |
+| LLM client | `openai` npm SDK pointed at Groq | `utils/groqPool.js`: a pool of keys with failover |
+| Speech → text | Groq `whisper-large-v3-turbo` | `POST /api/transcribe`, multipart audio |
 | Server embeddings | `@xenova/transformers` | **Xenova/all-MiniLM-L6-v2** (ONNX, runs in Node) |
 | Browser ML | TensorFlow.js (CDN) | WebGL backend in a **Web Worker** |
 | Face / gaze | `@tensorflow-models/face-landmarks-detection` | MediaPipe Face Mesh, `refineLandmarks: true` (iris) |
@@ -49,9 +49,8 @@ Core loop: **6 questions** per session → LLM interviewer in character → opti
 
 | Setting | Env var | Default |
 |---------|---------|---------|
-| Chat model | `MODEL` | `gpt-4o-mini` |
-| API key | `OPENAI_API_KEY` | Required unless `AI_BASE_URL` is set |
-| Base URL | `AI_BASE_URL` | Optional (e.g. `http://localhost:11434/v1` for Ollama) |
+| Chat model | `GROQ_MODEL` | `openai/gpt-oss-120b` |
+| API keys | `GROQ_API_KEYS` | Required; one or more, comma separated |
 
 **Uses:**
 
@@ -131,7 +130,7 @@ All session routes expect JSON unless noted.
 
 ```bash
 cd /Users/krishnanmadhuratnam/vibe-check-v5/vibe-check-v5
-# .env must define OPENAI_API_KEY and/or AI_BASE_URL
+# .env must define GROQ_API_KEYS
 npm run start
 # → http://localhost:3002
 ```
@@ -155,7 +154,7 @@ Docker: `docker compose up --build` (see `docker-compose.yml`).
 
 | File | Responsibility |
 |------|----------------|
-| `server.js` | Express app, sessions, OpenAI calls, violation storage |
+| `server.js` | Express app, sessions, AI calls through the Groq pool, violation storage |
 | `config/personas.js` | Interviewer system-prompt personas + company blurbs |
 | `utils/semantic.js` | MiniLM embeddings, cosine similarity, resume chunks |
 | `data/question_bank.json` | Placement-driven mandatory questions |
