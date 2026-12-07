@@ -18,7 +18,8 @@ try { QUESTION_BANK = require('./data/question_bank.json'); } catch { console.lo
 
 const MAX_Q = 6;
 /* ── AI: Groq only, through a pool of keys (GROQ_API_KEYS). When one key runs out, the call moves to the next. ── */
-const MODEL = process.env.MODEL || 'openai/gpt-oss-120b';
+// GROQ_MODEL, not MODEL: an old MODEL=gpt-4o-mini from the OpenAI days must not reach Groq.
+const MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 const pool = new GroqPool(keysFromEnv());
 const hasLLM = pool.size > 0;
 // gpt-oss models reason before answering; low effort keeps answers fast and inside the token limits below.

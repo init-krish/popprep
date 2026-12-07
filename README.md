@@ -81,7 +81,7 @@ npm start              # http://localhost:3002
 | Variable | Required | Purpose |
 |----------|----------|---------|
 | `GROQ_API_KEYS` | Yes | One or more Groq keys, comma separated. Every call uses the key with the most quota left and moves to the next one when a key is rate limited. |
-| `MODEL` | No | Default `openai/gpt-oss-120b` (run with low reasoning effort) |
+| `GROQ_MODEL` | No | Default `openai/gpt-oss-120b` (run with low reasoning effort) |
 | `RATE_LIMIT` | No | Requests per visitor per minute, default 40 |
 | `AI_DAILY_LIMIT` | No | AI calls per visitor per day, default 120 (an interview is about 10) |
 

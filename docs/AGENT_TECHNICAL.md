@@ -49,7 +49,7 @@ Core loop: **6 questions** per session → LLM interviewer in character → opti
 
 | Setting | Env var | Default |
 |---------|---------|---------|
-| Chat model | `MODEL` | `openai/gpt-oss-120b` |
+| Chat model | `GROQ_MODEL` | `openai/gpt-oss-120b` |
 | API keys | `GROQ_API_KEYS` | Required; one or more, comma separated |
 
 **Uses:**
