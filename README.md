@@ -1,3 +1,7 @@
+<p align="center">
+  <a href="https://popprep.vercel.app"><img src="docs/images/home.jpg" alt="PopPrep home page: Pop the nerves. Land the offer." width="100%"></a>
+</p>
+
 # PopPrep
 
 **Interview rehearsal buddy for campus placement — with a glow-up map that shows your skill gaps.**
