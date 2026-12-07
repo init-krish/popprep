@@ -170,7 +170,7 @@ behaviour is exactly one of:
 - distress: signs of self harm, panic or serious personal distress.
 mood is your face now: pleased, neutral, annoyed, angry or puzzled. abusive means angry. dismissive means annoyed or angry.
 reaction: 1 or 2 spoken sentences, at most 30 words, replying to what they actually said and their attitude. It must sound unmistakably like YOUR persona, using your own world and turns of phrase (never the stock line "unacceptable in a professional setting"). Do not repeat swear words. Do not ask a question in it. Never praise rudeness or an empty answer. Someone who is confused or honestly unsure is never mocked.
-question: your next question, at most 2 sentences. For confused, ask the SAME question again in simpler words. For distress, drop the persona, respond kindly, suggest talking to someone they trust or local emergency help, and ask whether they want to continue.`;
+question: your next question, at most 2 sentences. Often (at least every second turn, when the answer gave you something to hold) dig into one specific claim from their last answer (a number, a decision, a tool, a person) that only someone who really did it could explain. If the answer sounds read out or machine written (polished and generic, with no personal detail), make this question demand one specific example from their own experience about what they just said. For confused, ask the SAME question again in simpler words. For distress, drop the persona, respond kindly, suggest talking to someone they trust or local emergency help, and ask whether they want to continue.`;
 
 app.post('/api/session/answer', wrap(async (req, res) => {
   if (needLLM(res)) return;
@@ -259,10 +259,10 @@ function readIntegrity(raw) {
   const tabSwitches = Math.max(0, Math.floor(Number(r.tabSwitches) || 0));
   const itemsSeen = Math.max(0, Math.floor(Number(r.itemsSeen) || 0));
   const proctored = r.proctored !== false;
-  const weight = { left: 6, fullscreen: 4, item: 6, crowd: 6, covered: 5, missing: 3, away: 2, paste: 4 };
+  const weight = { left: 6, fullscreen: 4, item: 6, crowd: 6, covered: 5, missing: 3, away: 2, paste: 4, injected: 12, typed: 10, script: 8, hotkey: 4, overlay: 4, shrink: 5, tamper: 12, ai: 20, cover: 10, share: 15, stray: 4, glance: 8, textshown: 8, swipe: 3 };
   const points = violations.reduce((sum, v) => sum + (weight[v.type] || 3), 0) + (focusPct !== null && focusPct < 70 ? 5 : 0);
   const deduction = proctored ? Math.min(30, points) : 0;
-  return { proctored, cameraOn, focusPct, tabSwitches, itemsSeen, deduction, needsReview: violations.length >= 5, violations };
+  return { proctored, cameraOn, focusPct, tabSwitches, itemsSeen, deduction, needsReview: violations.length >= 5 || violations.some(v => ['injected', 'typed', 'tamper', 'ai', 'cover', 'share', 'glance'].includes(v.type)), violations };
 }
 
 app.post('/api/session/summary', wrap(async (req, res) => {

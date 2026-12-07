@@ -26,7 +26,7 @@ const FX = (() => {
     if (calm) return;
     for (let i = 0; i < n; i++) {
       const d = document.createElement('i'), size = 6 + Math.random() * 9;
-      d.className = 'confetti';
+      d.className = 'confetti'; Guard.own(d);
       Object.assign(d.style, {
         left: x + 'px', top: y + 'px', width: size + 'px', height: size + 'px',
         background: COLORS[i % COLORS.length], borderRadius: i % 3 ? '50%' : '2px'

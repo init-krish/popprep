@@ -216,7 +216,7 @@ body.in-room #bubbles{opacity:.18}
 @keyframes stamp{from{transform:scale(3.2) rotate(18deg);opacity:0}to{transform:scale(1) rotate(-7deg);opacity:1}}
 .timeline{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;margin-top:14px}
 .shot{border:var(--line);border-radius:12px;overflow:hidden;background:#fff;transform:rotate(-1deg)}.shot:nth-child(even){transform:rotate(1.4deg)}
-.shot img{width:100%;display:block;transform:scaleX(-1)}.shot figcaption{padding:8px 10px;font-size:.78rem;font-weight:700}
+.shot img{width:100%;display:block;transform:scaleX(-1)}.shot.screen img{transform:none}.shot.screen{grid-column:span 2}.shot figcaption{padding:8px 10px;font-size:.78rem;font-weight:700}
 
 .mood{display:inline-block;font-size:.78rem;font-weight:700;border-radius:99px;padding:4px 13px;margin-top:6px;background:rgba(255,255,255,.12);transition:.3s}
 .mood.pleased{background:var(--lime);color:var(--ink)}.mood.puzzled{background:var(--aqua);color:var(--ink)}
@@ -233,6 +233,19 @@ body.in-room #bubbles{opacity:.18}
 .conduct.bad{background:#ffe0ee}.conduct.bad .rating{background:#ff3b5c;color:#fff}
 .counts{font-weight:700;font-size:.86rem;margin-top:6px}
 .moment{background:#fff;border:2px solid var(--ink);border-radius:12px;padding:10px 13px;margin-top:10px;font-size:.9rem}.moment b,.moment span{display:block}
+
+.gate-buttons{display:flex;flex-wrap:wrap;gap:12px}
+.screen-record{margin-top:16px}.screen-record summary{cursor:pointer;font-weight:700}
+
+.corner-dot{position:fixed;right:18px;bottom:18px;z-index:80;width:34px;height:34px;border-radius:50%;background:var(--pink);border:var(--line);animation:breathe .8s infinite}
+.corner-dot span{position:absolute;right:46px;bottom:2px;white-space:nowrap;background:var(--ink);color:#fff;font:700 .85rem var(--body);padding:6px 13px;border-radius:99px}
+
+.spoken{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+.spoken-bars{display:flex;align-items:center;gap:5px;height:42px}
+.spoken-bars i{width:8px;height:40%;border-radius:9px;background:var(--grape);animation:eq 1s ease-in-out infinite}
+.spoken-bars i:nth-child(2n){background:var(--pink);animation-delay:.18s}.spoken-bars i:nth-child(3n){background:var(--aqua);animation-delay:.36s}
+@keyframes eq{50%{height:100%}}
+.spoken-line{font-size:1.1rem}.spoken .link{font:500 .8rem var(--body)}
 
 /* report */
 .report{max-width:900px;margin:0 auto}

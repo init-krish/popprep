@@ -7,16 +7,18 @@ const Proctor = (() => {
   const OBJECT_MODEL = `${MODELS}/object_detector/efficientdet_lite0/float16/1/efficientdet_lite0.tflite`;
   // seconds a problem must last: first a gentle warning, then a flag
   const RULES = {
-    missing: { warn: 0.6, flag: 2.0, text: 'Your face left the frame' },
-    crowd: { warn: 0.2, flag: 0.8, text: 'Another person is in the frame' },
-    away: { warn: 1.0, flag: 2.8, text: 'Looked away from the screen' },
-    covered: { warn: 0.3, flag: 1.5, text: 'Camera is covered or too dark' }
+    missing: { warn: 1.0, flag: 3.5, text: 'Your face left the frame' },
+    crowd: { warn: 0.5, flag: 1.8, text: 'Another person is in the frame' },
+    away: { warn: 2.0, flag: 5.0, text: 'Looked away from the screen' },
+    covered: { warn: 0.8, flag: 2.5, text: 'Camera is covered or too dark' }
   };
   const $ = id => document.getElementById(id);
   const video = () => $('pip-video'), canvas = () => $('pip-canvas');
 
   let loading = null, models = null, stream = null, loop = 0, run = 0, lastStamp = 0;
   let handlers = {}, armed = false, base = null, calib = [], calibStart = 0, typedAt = 0;
+  // where this person's eyes and head go when they look at the bottom-right corner
+  let corner = null, cornerStep = null, watchFrom = 0, watchUntil = 0, cornerSince = 0;
   let progress = 0;
   let since = {}, flagged = {}, itemHits = 0, itemAt = 0, objectsDue = 0, lightDue = 0, dark = false, items = [];
   let stats = blank();
@@ -108,7 +110,7 @@ const Proctor = (() => {
   async function open(target, events = {}) {
     close();
     const mine = ++run;
-    handlers = events; base = null; calib = [];
+    handlers = events; base = null; calib = []; corner = null; endCornerStep();
     mount(target);
     status('Allow camera and mic…');
     const media = navigator.mediaDevices;
@@ -151,9 +153,43 @@ const Proctor = (() => {
   function isAway(p) {
     if (!base) return false;
     const typing = Date.now() - typedAt < 2500;
-    const turned = Math.abs(p.yaw - base.yaw) > 24 || Math.abs(p.side - base.side) > 0.5;
-    const nodded = Math.abs(p.pitch - base.pitch) > 20 || p.down - base.down > 0.45;
+    const turned = Math.abs(p.yaw - base.yaw) > 30 || Math.abs(p.side - base.side) > 0.6;
+    const nodded = Math.abs(p.pitch - base.pitch) > 26 || p.down - base.down > 0.55;
     return turned || (nodded && !typing);
+  }
+
+  const offsets = p => [p.side - base.side, p.down - base.down, (p.yaw - base.yaw) / 60, (p.pitch - base.pitch) / 60];
+  const length = v => Math.hypot(...v);
+  // true when the current look points the same way, and about as far, as the calibrated corner look
+  function matches(now, target) {
+    const dot = now.reduce((s, x, i) => s + x * target[i], 0), a = length(now), b = length(target);
+    return a > 0 && dot / (a * b) > 0.8 && dot / (b * b) > 0.6 && dot / (b * b) < 1.8;
+  }
+  function endCornerStep() { cornerStep?.dot.remove(); cornerStep = null; }
+  function learnCorner(p, now) {
+    if (!cornerStep) {
+      const dot = Guard.own(document.createElement('div'));
+      dot.className = 'corner-dot'; dot.appendChild(Object.assign(document.createElement('span'), { textContent: 'Look at this dot 👀' }));
+      document.body.appendChild(dot);
+      cornerStep = { dot, from: now + 900, until: now + 2600, samples: [], tries: cornerStep?.tries || 0 };
+      handlers.step?.('corner', null, 0);
+    }
+    if (p && now >= cornerStep.from) cornerStep.samples.push(offsets(p));
+    if (now < cornerStep.until) return;
+    const s = cornerStep.samples;
+    const mean = s.length ? s[0].map((_, i) => s.reduce((a, x) => a + x[i], 0) / s.length) : null;
+    if (mean && s.length >= 2 && length(mean) > 0.14) { corner = { v: mean }; endCornerStep(); return handlers.step?.('corner', true); }
+    // the eyes barely moved: try once more, then carry on without this check
+    if (cornerStep.tries < 1) { cornerStep.tries++; cornerStep.from = now + 700; cornerStep.until = now + 2600; cornerStep.samples = []; return; }
+    corner = { v: null }; endCornerStep(); handlers.step?.('corner', true, 'off');
+  }
+  // called when a known answer-tool key is pressed: watch the corner for the next few seconds
+  function watchCorner() { watchFrom = Date.now() + 250; watchUntil = Date.now() + 6000; cornerSince = 0; }
+  function judgeCorner(p, now) {
+    if (!corner?.v || now < watchFrom || now > watchUntil) return;
+    if (!p || !matches(offsets(p), corner.v)) { cornerSince = 0; return; }
+    cornerSince ||= now;
+    if (now - cornerSince >= 450) { watchUntil = 0; raise('glance', 'Eyes went to the bottom-right corner just after a tool shortcut key'); }
   }
 
   function draw(faces, color) {
@@ -218,12 +254,12 @@ const Proctor = (() => {
             raise('item', `A ${name} showed up`);
           }
         }
-        let problem = '';
+        let problem = '', look = null;
         if (dark) problem = 'covered';
         else if (!faces.length) problem = 'missing';
         else if (faces.length > 1) problem = 'crowd';
         else {
-          const p = pose(result);
+          const p = look = pose(result);
           if (!base) {
             // calibrate on 18 steady frames of the person looking at the screen
             calib = Math.abs(p.yaw) < 30 ? [...calib, p] : [];
@@ -235,11 +271,14 @@ const Proctor = (() => {
               base = Object.fromEntries(['yaw', 'pitch', 'side', 'down'].map(k => [k, calib.reduce((a, x) => a + x[k], 0) / calib.length]));
               handlers.step?.('calibrate', true, 100);
             }
-          } else if (isAway(p)) problem = 'away';
+          } else if (!corner) learnCorner(p, now);
+          else if (isAway(p)) problem = 'away';
         }
+        if (base && !corner && !look) learnCorner(null, now);
+        if (armed) judgeCorner(look, now);
         if (armed) { stats.totalTicks++; if (problem) stats.awayTicks++; judge(problem, now); }
         draw(faces, problem ? '#ff3b5c' : '#c9f535');
-        status(problem ? RULES[problem].text : !base ? 'Hold still, look here' : items.length ? 'Put that away' : 'Focused',
+        status(problem ? RULES[problem].text : !base ? 'Hold still, look here' : !corner ? 'Now look at the corner dot' : items.length ? 'Put that away' : 'Focused',
           problem || items.length ? 'bad' : base ? 'ok' : '');
       } catch (e) { console.warn('focus frame skipped', e.message); }
     }
@@ -253,6 +292,7 @@ const Proctor = (() => {
   }
   function close() {
     run++; armed = false; clearTimeout(loop); items = []; dark = false; lightDue = 0;
+    endCornerStep(); watchUntil = 0;
     stream?.getTracks().forEach(t => { t.onended = null; t.stop(); }); stream = null;
     $('pip').classList.remove('show');
     status('Camera off');
@@ -260,9 +300,9 @@ const Proctor = (() => {
 
   $('pip-min').addEventListener('click', () => $('pip').classList.toggle('min'));
   return {
-    open, arm, close, mount, snapshot, status,
+    open, arm, close, mount, snapshot, status, watchCorner,
     disarm: () => { armed = false; },
-    ready: () => Boolean(stream && models && base),
+    ready: () => Boolean(stream && models && base && corner),
     stats: () => ({ ...stats }),
     preload: () => loadModels().catch(() => {})
   };

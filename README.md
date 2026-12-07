@@ -30,7 +30,7 @@ Students often know they “did badly” in a mock interview but not **which ski
 - **Voice** — Live captions in Chrome while you speak; optional Groq upload for a cleaner transcript  
 - **Interviewer voice** — Edge TTS on the server (no extra key)  
 - **Green room** — Webcam, mic, model load, “look at screen” before the strict room  
-- **Integrity flags** — Missing face, extra face, phone / book / laptop, tab switch, paste (practice mode can skip proctoring)  
+- **Integrity flags** — Missing face, extra face, phone / book / laptop, tab switch, paste, plus in-page cheating tools (injected panels, auto-filled answers, scripted clicks); strict mode adds full-screen sharing with snapshots for a person to review (practice mode can skip proctoring)  
 - **Report** — Communication, depth, confidence, skill gaps, week plan, printable summary  
 
 ---
@@ -100,7 +100,10 @@ vercel --prod
 
 The public site has no login. Set spending limits on your API keys.
 
-### Docker
+### Anti-cheating limits
+The interview room removes injected page panels and flags auto-filled answers, scripted clicks, shortcut keys, overridden focus checks and answers that repeat a hidden marker. Strict mode also asks for the entire screen to be shared and puts snapshots of it in the report for a person to review; it does not flag anything from the picture automatically. In strict mode questions are spoken and never written on screen, so tools that screenshot the question have nothing to read (a tool that records audio could still work). It also watches for known answer-tool shortcut keys and for the eyes going to the bottom-right corner right afterwards. It cannot see windows that hide themselves from screen capture, a second device or a determined tool that hides itself. For high-stakes exams use managed computers or a lockdown browser.
+
+## Docker
 
 ```bash
 docker compose up --build
@@ -119,11 +122,13 @@ public/
   css/app.css
   js/app.js           # Flow and report UI
   js/proctor.js       # On-device checks
+  js/guard.js         # Catches cheating tools inside the page
+  js/screenwatch.js   # Strict mode: full-screen share and snapshots
   js/voice.js         # TTS playback + recording
   js/avatar.js        # Interviewer character
   js/resume.js        # PDF/TXT read in browser
 server.js             # API routes
-utils/                # Audio, conduct, resume helpers
+utils/                # Groq key pool, audio, conduct, resume helpers
 ```
 
 ---

@@ -176,12 +176,41 @@ $('c-next').onclick = () => {
 /* ── Green room: permissions and calibration happen before the strict part ── */
 let proctored = true;
 function resetChecks() {
-  Proctor.close();
+  Proctor.close(); ScreenWatch.stop(); screenNote(false, '');
+  $('k-screen').className = ''; $('k-share').disabled = false;
+  $('k-corner').className = ''; $('k-corner-t').textContent = '';
   ['camera', 'mic', 'model', 'calibrate'].forEach(k => { $('k-' + k).className = ''; });
   $('k-ms').textContent = ''; $('k-pct').textContent = '';
   $('k-start').disabled = true; $('k-check').disabled = false;
   $('k-check').querySelector('span').textContent = 'Turn on camera';
+  clearInterval(gateTimer);
+  gateTimer = setInterval(gate, 1000);
+  setTimeout(gate, 700);
 }
+// Start unlocks only when the camera is calibrated AND the page is free of outside tools.
+let gateTimer = 0;
+function gate() {
+  if (!$('ready').classList.contains('active')) return;
+  const problems = Guard.scan();
+  $('k-clean').className = problems.length ? 'no' : 'ok';
+  $('k-clean-t').textContent = problems[0] || '';
+  $('k-start').disabled = !(Proctor.ready() && ScreenWatch.ready() && !problems.length);
+}
+function screenNote(ok, text) {
+  $('k-screen').className = ok ? 'ok' : text ? 'no' : '';
+  $('k-screen-t').textContent = text;
+  $('k-share').textContent = ok ? 'Screen shared ✓' : 'Share entire screen';
+}
+$('k-share').onclick = async () => {
+  FX.audio();
+  if (!ScreenWatch.supported()) return screenNote(false, 'This browser cannot share the screen. Use Chrome on a computer.');
+  try {
+    await ScreenWatch.share(() => { screenNote(false, 'Sharing stopped. Share again.'); $('k-share').disabled = false; gate(); });
+    screenNote(true, ''); $('k-share').disabled = true; FX.blip(600, 1200); gate();
+  } catch (e) {
+    screenNote(false, e.name === 'NotAllowedError' ? 'Sharing was cancelled or blocked. On a Mac, allow Chrome under Screen Recording in System Settings.' : e.message);
+  }
+};
 function checkStep(key, ok, extra) {
   if (key === 'calibrate') $('k-pct').textContent = ok ? '' : `${extra}%`;
   if (ok === null) { if (key === 'model') $('k-ms').textContent = `${extra}%`; return; }
@@ -189,7 +218,8 @@ function checkStep(key, ok, extra) {
   li.className = ok ? 'ok' : 'no';
   if (key === 'model' && ok) $('k-ms').textContent = `(${(extra / 1000).toFixed(1)}s)`;
   if (ok && was !== 'ok') FX.blip(600, 1200);
-  if (key === 'calibrate' && ok) { $('k-start').disabled = false; const r = $('k-start').getBoundingClientRect(); FX.burst(r.x + r.width / 2, r.y, 20, 90); }
+  if (key === 'corner' && ok) { $('k-corner-t').textContent = extra === 'off' ? '(could not measure, skipped)' : ''; gate(); }
+  if (key === 'corner' && ok) { const r = $('k-start').getBoundingClientRect(); FX.burst(r.x + r.width / 2, r.y, 20, 90); }
   if (!ok && key !== 'mic') {
     $('k-check').disabled = false; $('k-check').querySelector('span').textContent = 'Try again';
     toast(key === 'camera' ? 'Camera is blocked. Allow it in the address bar, then try again.' : 'The focus model did not load. Check your internet.', 6000);
@@ -200,16 +230,17 @@ $('k-check').onclick = async () => {
   $('k-check').disabled = true; $('k-check').querySelector('span').textContent = 'Checking…';
   if (await Proctor.open($('ready-cam'), { step: checkStep })) $('k-check').querySelector('span').textContent = 'Camera on ✓';
 };
-$('k-back').onclick = () => { Voice.hush(); Proctor.close(); show('cast'); };
-$('k-start').onclick = () => { if (Proctor.ready()) begin(true); };
+$('k-back').onclick = () => { Voice.hush(); Proctor.close(); ScreenWatch.stop(); clearInterval(gateTimer); show('cast'); };
+$('k-start').onclick = () => { gate(); if (Proctor.ready() && ScreenWatch.ready() && !Guard.scan().length) begin(true); };
 $('k-skip').onclick = () => {
   if (!confirm('Practise without proctoring? Your report will say it was not proctored.')) return;
-  Proctor.close(); begin(false);
+  Proctor.close(); ScreenWatch.stop(); begin(false);
 };
 
 /* ── Interview ── */
 async function begin(withProctor) {
   proctored = withProctor; FX.audio();
+  clearInterval(gateTimer); Guard.reset();
   $('k-start').disabled = true;
   if (proctored) document.documentElement.requestFullscreen?.().catch(() => {});
   loading(`${CAST[profile.persona].name} is walking in…`);
@@ -219,25 +250,32 @@ async function begin(withProctor) {
     loadingDone();
     $('r-name').textContent = `${CAST[profile.persona].name} · ${profile.persona}`;
     roomFace = Avatar.create($('room-face'), profile.persona);
-    $('r-history').replaceChildren(); $('r-answer').value = ''; $('r-fill').textContent = '0'; $('r-live').textContent = '';
+    $('r-history').replaceChildren(); Guard.setAnswer($('r-answer'), ''); $('r-fill').textContent = '0'; $('r-live').textContent = '';
     drawStrikes(); clearFlags(); setMood('neutral'); showReaction('');
     show('room');
     S.timer = setInterval(tickRoom, 500);
     const mine = S;
-    setTimeout(() => {
+    setTimeout(async () => {
       if (S !== mine || S.over) return;
-      if (proctored) Proctor.mount($('room-cam'));
+      if (proctored) {
+        Proctor.mount($('room-cam'));
+      }
       ask(d.firstQuestion);
-    }, 600);
-    // the rules switch on only once the room is on screen
-    setTimeout(() => {
-      if (S !== mine || S.over) return;
-      S.grace = Date.now();
-      if (proctored) { S.wasFull = Boolean(document.fullscreenElement); Proctor.arm({ flag: onFlag, warn: onWarn }); }
-    }, 2500);
+      // the rules switch on only once the room is on screen
+      setTimeout(() => {
+        if (S !== mine || S.over) return;
+        S.grace = Date.now();
+        if (proctored) {
+          S.wasFull = Boolean(document.fullscreenElement);
+          Proctor.arm({ flag: onFlag, warn: onWarn });
+          Guard.arm($('r-answer'), onTool, Proctor.watchCorner);
+          ScreenWatch.arm(onScreen);
+        }
+      }, 2000);
+    }, 1200);
   } catch (e) {
     loadingDone(); toast(e.message);
-    $('k-start').disabled = !Proctor.ready();
+    $('k-start').disabled = !(Proctor.ready() && ScreenWatch.ready());
   }
 }
 
@@ -268,18 +306,37 @@ function setMood(name) {
 }
 function showReaction(text, mood) {
   const quote = $('r-reaction');
-  quote.textContent = text; quote.hidden = !text; quote.className = mood || '';
+  // in strict mode the interviewer's words are only heard, so nothing quotable lands on screen
+  quote.textContent = text; quote.hidden = !text || proctored; quote.className = mood || '';
 }
 function ask(q, reaction = '') {
   S.question = q; S.reaction = reaction; S.qStarted = Date.now();
   progress(S.qa.length);
   $('r-qnum').textContent = `Question ${S.qa.length + 1} of ${MAX_Q}`;
-  $('r-question').textContent = q;
+  // strict mode never writes the question on screen, so a screenshot has nothing to read
+  if (proctored) showSpoken(); else $('r-question').textContent = q;
   const box = $('r-question').parentElement;
   box.classList.remove('fresh'); void box.offsetWidth; box.classList.add('fresh');
   detectStar(''); lockDock(false); say();
 }
 $('r-replay').onclick = () => S && !S.over && !recorder && say();
+
+function showSpoken() {
+  const card = el('span', 'spoken'), bars = el('span', 'spoken-bars');
+  bars.append(...Array.from({ length: 9 }, () => el('i')));
+  const reveal = el('button', 'link', "I can't hear it: show the text (once only, adds a flag)");
+  reveal.type = 'button';
+  reveal.hidden = Boolean(S.revealed);
+  reveal.onclick = () => {
+    if (!S || S.over || S.revealed) return;
+    S.revealed = true; reveal.remove();
+    $('r-question').textContent = S.question;
+    Guard.trap($('r-question'));
+    onFlag({ type: 'textshown', reason: 'The question text was revealed on screen', image: Proctor.snapshot() });
+  };
+  card.append(bars, el('span', 'spoken-line', '🎧 Listen carefully. This question is spoken, not written.'), reveal);
+  $('r-question').replaceChildren(card);
+}
 
 const STAR = {
   S: /\b(situation|context|background|when i|at my|we were)\b/i, T: /\b(task|goal|objective|responsible|needed to|had to|my job)\b/i,
@@ -287,6 +344,7 @@ const STAR = {
 };
 function detectStar(t) { document.querySelectorAll('.star span').forEach(s => s.classList.toggle('lit', STAR[s.dataset.s].test(t))); }
 $('r-answer').addEventListener('input', e => detectStar(e.target.value));
+$('r-answer').addEventListener('guard-restored', e => detectStar(e.target.value));
 $('r-answer').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
 $('r-send').onclick = () => send();
 
@@ -298,6 +356,8 @@ async function send() {
   Voice.hush(); lockDock(true);
   $('r-state').textContent = 'thinking…';
   const entry = { question: S.question, answer };
+  if (proctored && !S.over && Guard.loneZ(answer)) onFlag({ type: 'stray', reason: 'A Z was left on its own in the answer', image: Proctor.snapshot() });
+  if (proctored && !S.over && Guard.trapped(answer)) onFlag({ type: 'ai', reason: 'The answer used a hidden phrase only an AI reading the page would see', image: Proctor.snapshot() });
   try {
     const d = await api('/api/session/answer', { profile, qa: [...S.qa, entry], asides: S.asides, clarified: S.clarified });
     if (S !== mine) return;
@@ -306,8 +366,8 @@ async function send() {
     S.clarified = d.repeat;
     S.fillers += (answer.match(/\b(um+|uh+|basically|actually|you know)\b/gi) || []).length;
     $('r-fill').textContent = S.fillers;
-    $('r-history').prepend(el('p', '', `Q${d.repeat ? S.qa.length + 1 : S.qa.length}. ${entry.question} — You: ${answer}`));
-    $('r-answer').value = ''; $('r-live').textContent = '';
+    $('r-history').prepend(el('p', '', `Q${d.repeat ? S.qa.length + 1 : S.qa.length}. ${proctored ? '(spoken question)' : entry.question} — You: ${answer}`));
+    Guard.setAnswer($('r-answer'), ''); $('r-live').textContent = '';
     setMood(d.mood);
     showReaction(d.reaction, d.mood);
     if (d.behaviour === 'abusive') conductAlert(d);
@@ -333,7 +393,7 @@ function conductAlert(d) {
 // The interviewer gets the last word before the report opens.
 function wrapUpInterview(d) {
   const mine = S;
-  S.over = true; S.ended = d.ended; Proctor.disarm(); clearInterval(S.timer);
+  S.over = true; S.ended = d.ended; Proctor.disarm(); Guard.disarm(); ScreenWatch.disarm(); clearInterval(S.timer);
   $('warn').classList.remove('show'); $('nudge').classList.remove('show');
   progress(S.qa.length);
   let left = false;
@@ -396,7 +456,7 @@ async function stopRecording() {
     if (S !== mine) return;
     if (!text) toast('I did not catch any words. Try once more.');
     else {
-      $('r-answer').value = `${$('r-answer').value} ${text}`.trim().slice(0, 3000);
+      Guard.setAnswer($('r-answer'), `${$('r-answer').value} ${text}`.trim().slice(0, 3000));
       detectStar($('r-answer').value); FX.blip(700, 1200);
     }
   } catch (e) { toast(e.message); }
@@ -416,7 +476,8 @@ const inRoom = () => S && !S.over && document.body.classList.contains('in-room')
   else toast('Pasting is off in the interview room 🚫');
 }, true));
 
-const FLAG_ICONS = { left: '🚪', fullscreen: '🖥️', item: '📱', missing: '🫥', crowd: '👥', away: '👀', covered: '🙈', paste: '📋' };
+const FLAG_ICONS = { left: '🚪', fullscreen: '🖥️', item: '📱', missing: '🫥', crowd: '👥', away: '👀', covered: '🙈', paste: '📋', injected: '🧩', typed: '🤖', script: '🕹️', hotkey: '⌨️', overlay: '🪟', shrink: '📐', tamper: '🛠️', ai: '🧠', cover: '🖼️', share: '📴', stray: '🔤', glance: '👁️', textshown: '📝', swipe: '👆' };
+const TOOL_FLAGS = ['injected', 'typed', 'tamper', 'ai', 'cover', 'share', 'glance'];
 const MAX_STRIKES = 5;
 function drawStrikes() {
   const n = S ? S.violations.length : 0;
@@ -435,6 +496,7 @@ function onWarn(text) {
 function onFlag({ type, reason, image }) {
   if (!inRoom()) return;
   const entry = { type, reason, timestamp: Date.now(), at: Math.floor((Date.now() - S.started) / 1000), image };
+  if (proctored) entry.screen = ScreenWatch.snapshot();
   S.violations.push(entry);
   if (image) api('/api/session/violation', { sessionId: S.id, image }).then(d => { entry.snapshotFile = d.snapshotFile; }).catch(() => {});
   drawStrikes(); buzz();
@@ -458,8 +520,29 @@ function fullStop(type, reason, text) {
   $('n-text').textContent = text;
   $('nudge').classList.add('show');
 }
+// Outside tools get a full stop; smaller signs get a flag card.
+function onTool({ type, reason }) {
+  if (!inRoom()) return;
+  if (['injected', 'tamper'].includes(type) && !$('nudge').classList.contains('show')) {
+    return fullStop(type, reason, 'An outside tool was detected and recorded. Close it completely before you continue.');
+  }
+  onFlag({ type, reason, image: Proctor.snapshot() });
+}
+function onScreen({ type, reason }) {
+  if (!inRoom()) return;
+  onFlag({ type, reason, image: Proctor.snapshot() });
+  if ($('nudge').classList.contains('show')) return;
+  $('n-stamp').textContent = `FLAG #${S.violations.length}`;
+  $('n-text').textContent = 'Screen sharing stopped. It is on the record, and this round is marked for review.';
+  $('nudge').classList.add('show');
+}
+// reaching for Chrome's sharing bar takes focus from the page for a moment; that is not leaving
+let pointer = { x: -1, y: -1, at: 0 };
+addEventListener('mousemove', e => { pointer = { x: e.clientX, y: e.clientY, at: Date.now() }; }, true);
+const usingShareBar = () => ScreenWatch.ready() && Date.now() - pointer.at < 2500 && ScreenWatch.inShareBar(pointer.x, pointer.y);
 function leftRoom() {
   if (!inRoom() || !proctored || Date.now() < S.grace) return;
+  if (!document.hidden && usingShareBar()) return;
   const mine = S;
   // wait a moment: browser popups blur the page for an instant and should not count
   setTimeout(() => {
@@ -488,7 +571,7 @@ $('n-ok').onclick = () => {
 function closeRoom() {
   if (S) { S.over = true; clearInterval(S.timer); }
   recorder?.cancel(); recorder = null; micUI('idle');
-  Voice.hush(); Proctor.close(); clearFlags();
+  Voice.hush(); Proctor.close(); Guard.disarm(); ScreenWatch.stop(); clearInterval(gateTimer); clearFlags();
   $('nudge').classList.remove('show'); $('over').classList.remove('show');
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
@@ -506,8 +589,9 @@ $('r-leave').onclick = () => {
 async function finish() {
   progress(S.qa.length);
   const stats = Proctor.stats(), mine = S;
+  mine.screens = ScreenWatch.log();
   closeRoom();
-  const body = { sessionId: mine.id, profile, qa: mine.qa, asides: mine.asides, ended: mine.ended, integrity: { ...stats, proctored, tabSwitches: mine.tabSwitches, violations: mine.violations.map(({ image, ...v }) => v) } };
+  const body = { sessionId: mine.id, profile, qa: mine.qa, asides: mine.asides, ended: mine.ended, integrity: { ...stats, proctored, tabSwitches: mine.tabSwitches, violations: mine.violations.map(({ image, screen, ...v }) => v) } };
   const attempt = async () => {
     loading('Your buddy is reading your answers…');
     try {
@@ -535,6 +619,12 @@ const LINKS = {
   practice: ['🛠️', q => `https://www.google.com/search?q=${q}+practice+exercises`, 'Practice'],
   course: ['🎓', q => `https://www.coursera.org/search?query=${q}`, 'Coursera']
 };
+function screenShot(src, caption) {
+  const item = el('figure', 'shot screen'), img = el('img');
+  img.src = src; img.alt = caption;
+  item.append(img, el('figcaption', '', caption));
+  return item;
+}
 function drawConduct(c) {
   const box = $('p-conduct'), tone = c.rating === 'Professional' ? 'good' : c.rating === 'Needs polish' ? 'mid' : 'bad';
   box.className = `conduct paper ${tone}`;
@@ -607,6 +697,7 @@ function drawReport(r, session) {
   if (!it.proctored) lines.push('This round was practice only: not proctored.');
   else {
     lines.push(it.focusPct === null ? 'Camera focus: not measured this round.' : `Eyes on the screen: ${it.focusPct}% of the time.`);
+    if (session.violations.some(v => TOOL_FLAGS.includes(v.type))) lines.push('⚠️ Signs of an outside tool or AI help were recorded. This round is marked for review.');
     lines.push(session.violations.length ? `${session.violations.length} flag${session.violations.length > 1 ? 's' : ''} raised${session.violations.length >= MAX_STRIKES ? ', so this round is marked for review' : ''}.` : 'Zero flags. Clean round. 👏');
   }
   const cuts = [it.deduction && `${it.deduction} for focus`, r.conduct.deduction && `${r.conduct.deduction} for conduct`].filter(Boolean);
@@ -618,8 +709,15 @@ function drawReport(r, session) {
     if (v.image) { const img = el('img'); img.src = v.image; img.alt = `Snapshot for flag ${i + 1}`; item.append(img); }
     item.append(el('figcaption', '', `${FLAG_ICONS[v.type] || '🚩'} ${clock(v.at)} · ${v.reason}`));
     timeline.append(item);
+    if (v.screen) timeline.append(screenShot(v.screen, `Screen at flag ${i + 1} · ${clock(v.at)}`));
   });
   $('p-focus').replaceChildren(el('h3', '', '🎯 Focus check'), ...lines.map(l => el('p', '', l)), timeline);
+  if (session.screens?.length) {
+    const record = el('details', 'screen-record'), grid = el('div', 'timeline');
+    grid.append(...session.screens.map(x => screenShot(x.image, `Screen at ${clock(x.at)}`)));
+    record.append(el('summary', '', `🖥️ Screen record (${session.screens.length} snapshots)`), grid);
+    $('p-focus').append(record);
+  }
 
   store.set('popprep-last', { score: r.finalScore, role: profile.role, at: Date.now() });
 }
@@ -637,7 +735,7 @@ function home() {
   if (last) $('last').textContent = `Last round: ${last.score} for ${last.role}. Beat it? 🏁`;
 }
 $('go').onclick = () => { FX.audio(); setStep(0); show('setup'); Proctor.preload(); };
-$('logo').onclick = () => { if (inRoom() || $('loader').classList.contains('show')) return; Voice.hush(); Proctor.close(); home(); show('home'); };
+$('logo').onclick = () => { if (inRoom() || $('loader').classList.contains('show')) return; Voice.hush(); Proctor.close(); ScreenWatch.stop(); home(); show('home'); };
 $('sound').onclick = () => {
   FX.setMuted(!FX.isMuted());
   $('sound').textContent = FX.isMuted() ? '🔇' : '🔊';
