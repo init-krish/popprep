@@ -6,12 +6,10 @@ services:
     ports:
       - "3002:3002"
     environment:
-      - OPENAI_API_KEY=${OPENAI_API_KEY}
-      - AI_BASE_URL=${AI_BASE_URL}
       - PORT=3002
       - HOST=0.0.0.0
-      - GROQ_API_KEY=${GROQ_API_KEY}
-      - MODEL=gpt-4o-mini
+      - GROQ_API_KEYS=${GROQ_API_KEYS}
+      - GROQ_MODEL=openai/gpt-oss-120b
     volumes:
       - ./public:/usr/src/app/public # Sync public folder for rapid frontend dev
     restart: unless-stopped

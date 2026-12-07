@@ -13,7 +13,8 @@ send() {
   echo "+ $1 added to Vercel"
 }
 
-send OPENAI_API_KEY
-send GROQ_API_KEY
+send GROQ_API_KEYS
+# PopPrep no longer uses OpenAI: take the old key off Vercel if it is still there.
+vercel env rm OPENAI_API_KEY production --yes >/dev/null 2>&1 && echo "- OPENAI_API_KEY removed from Vercel" || true
 vercel --prod --yes
 echo "Done: https://popprep.vercel.app"

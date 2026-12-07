@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://storage.googleapis.com" crossorigin>
 <link rel="stylesheet" href="css/app.css">
+<script src="js/guard.js"></script>
 </head>
 <body>
 <canvas id="bubbles" aria-hidden="true"></canvas>
@@ -114,15 +115,24 @@
           <li id="k-camera"><span>📷</span><b>Camera allowed</b></li>
           <li id="k-mic"><span>🎤</span><b>Microphone allowed</b></li>
           <li id="k-model"><span>🧠</span><b>Focus model loaded <small id="k-ms"></small></b></li>
+          <li id="k-clean"><span>🧩</span><b>No outside tools <small id="k-clean-t"></small></b></li>
+          <li id="k-screen"><span>🖥️</span><b>Entire screen shared <small id="k-screen-t"></small></b></li>
           <li id="k-calibrate"><span>🎯</span><b>Look at the screen <small id="k-pct"></small></b></li>
+          <li id="k-corner"><span>👁️</span><b>Look at the corner dot <small id="k-corner-t"></small></b></li>
         </ul>
-        <button class="btn btn-pop" type="button" id="k-check"><span>Turn on camera</span><b>→</b></button>
+        <div class="gate-buttons">
+          <button class="btn btn-pop" type="button" id="k-check"><span>Turn on camera</span><b>→</b></button>
+          <button class="btn btn-ghost" type="button" id="k-share">Share entire screen</button>
+        </div>
       </div>
       <div class="paper ready-card rules">
         <h3>Room rules (strict mode)</h3>
+        <p>🎧 Questions are <b>spoken, not written</b>. Wear earphones or turn the volume up.</p>
         <p>🚩 Every slip raises a flag, with a snapshot.</p>
+        <p>🔕 Turn on Do Not Disturb. Snapshots of your shared screen (every 30 seconds and with each flag) appear in your report. Chrome’s “sharing” bar can stay; just don’t press Stop sharing.</p>
         <p>👀 One face, looking at the screen.</p>
         <p>📱 No phones, books or second laptops.</p>
+        <p>🧩 No extensions, AI helpers or overlays. Use a Chrome Guest window.</p>
         <p>🖥️ Stay in full screen. No tab switching, copy or paste.</p>
         <p>⌨️ Talk with the mic or type. Ctrl/⌘ + Enter sends.</p>
         <p class="hand">Strict room, kind report. Promise 💜</p>
@@ -266,6 +276,7 @@
 <script src="js/avatar.js"></script>
 <script src="js/voice.js"></script>
 <script src="js/proctor.js"></script>
+<script src="js/screenwatch.js"></script>
 <script src="js/resume.js"></script>
 <script src="js/app.js"></script>
 </body>
